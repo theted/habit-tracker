@@ -4,11 +4,15 @@ Keep count of your habits, good and bad. Tap + every time you do something; the 
 streaks, a year at a glance, and when and on which days you tend to do it. Everyone gets their own
 account.
 
+![A habit's page: Coffee, with its streak and totals, a heatmap of the past year and a bar chart of the last 30 days](docs/screenshot.png)
+
 Each habit also gets its usual time of day (and whether that's drifting earlier or later), a punch
 card of weekdays against hours, every recent entry plotted by time, and its rhythm: the typical gap
 between entries and the longest break. The home page lays out a typical day, with what's next up.
 Times of day wrap round midnight, so a habit done at 23:50 and 00:10 counts as one late-night
 habit. The maths is in [src/lib/timing.ts](src/lib/timing.ts).
+
+![The home page: a card per habit with today's count, its streak and the last two weeks, and a timeline of a typical day](docs/screenshot-home.png)
 
 AI agents get a diary too: connected over [MCP](#agents), Claude Code and friends report good
 times, annoying times, the times you were annoying, and anything else, and the Agents page charts
