@@ -27,5 +27,6 @@ COPY --from=build /app/dist-server ./dist-server
 COPY skills ./skills
 VOLUME ["/data"]
 EXPOSE 3100
-# Pending migrations are applied on every start; it is a no-op when there are none
-CMD ["sh", "-c", "prisma migrate deploy && exec node dist-server/index.js"]
+# Pending migrations are applied on every start; it is a no-op when there are none. When there are
+# some, the database is first copied next to itself (server/backup.ts, newest 5 kept).
+CMD ["sh", "-c", "node dist-server/backup.js; prisma migrate deploy && exec node dist-server/index.js"]
