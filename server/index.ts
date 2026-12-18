@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { createApp } from './app.js'
+import { ensureHabitTitleIndex } from './db.js'
 import { claimLegacyOwner } from './legacy.js'
 import { deleteExpiredSessions } from './sessions.js'
 
@@ -11,6 +12,7 @@ const signupEnabled = process.env.SIGNUP !== 'closed'
 if (await claimLegacyOwner(process.env.HABITS_PASSWORD)) {
   console.log('The owner account now has the HABITS_PASSWORD password; log in as "owner".')
 }
+await ensureHabitTitleIndex()
 await deleteExpiredSessions()
 
 createApp({
