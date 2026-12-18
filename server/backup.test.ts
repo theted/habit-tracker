@@ -30,7 +30,7 @@ describe('backup before migrating', () => {
     expect(pendingMigrations(dbFile, migrations)).toEqual(['b'])
     const made = backupBeforeMigrating(dbFile, migrations, new Date('2026-12-18T10:00:00Z'))
 
-    expect(path.basename(made!)).toBe('habits-premigrate-20261218T100000Z.db')
+    expect(path.basename(made!)).toMatch(/^habits-premigrate-20261218T100000Z-[0-9a-f]{8}\.db$/)
     const copy = new DatabaseSync(made!, { readOnly: true })
     expect(copy.prepare('SELECT title FROM Habit').all()).toEqual([{ title: 'Run' }])
     copy.close()
@@ -51,11 +51,24 @@ describe('backup before migrating', () => {
   it('keeps only the newest few', () => {
     const { dir, migrations, dbFile } = setUp([], ['a'])
     for (let day = 1; day <= KEEP + 2; day++) {
+      mkdirSync(path.join(migrations, `m${day}`))
       backupBeforeMigrating(dbFile, migrations, new Date(Date.UTC(2026, 11, day)))
     }
 
     const kept = backups(dir)
     expect(kept).toHaveLength(KEEP)
     expect(kept[0]).toContain('20261203')
+  })
+
+  it('makes one copy for a set of pending migrations, however often it restarts', () => {
+    const { dir, migrations, dbFile } = setUp([], ['a'])
+    const first = backupBeforeMigrating(dbFile, migrations, new Date('2026-12-18T10:00:00Z'))
+    for (let i = 1; i <= KEEP + 2; i++) {
+      expect(
+        backupBeforeMigrating(dbFile, migrations, new Date(Date.UTC(2026, 11, 19, i)))
+      ).toBeNull()
+    }
+
+    expect(backups(dir)).toEqual([path.basename(first!)])
   })
 })

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -49,26 +50,46 @@ const stamp = (now: Date) =>
     .replace(/[-:]/g, '')
     .replace(/\.\d+Z$/, 'Z')
 
-export const pruneBackups = (dbFile: string, keep = KEEP) => {
+// Names of the copies made for one set of pending migrations share its short hash
+const setHash = (pending: string[]) =>
+  createHash('sha256')
+    .update([...pending].sort().join('\n'))
+    .digest('hex')
+    .slice(0, 8)
+
+const backupsOf = (dbFile: string) => {
   const dir = path.dirname(dbFile)
   const base = path.basename(dbFile, path.extname(dbFile))
-  const mine = readdirSync(dir)
+  return readdirSync(dir)
     .filter((name) => name.startsWith(`${base}-${PREFIX}`) && name.endsWith('.db'))
     .sort() // the UTC stamp sorts oldest first
-  for (const name of mine.slice(0, Math.max(0, mine.length - keep))) rmSync(path.join(dir, name))
+}
+
+// Never deletes `protect`, the copy for the migrations now pending
+export const pruneBackups = (dbFile: string, keep = KEEP, protect?: string) => {
+  const dir = path.dirname(dbFile)
+  const mine = backupsOf(dbFile)
+  for (const name of mine.slice(0, Math.max(0, mine.length - keep))) {
+    if (name !== protect) rmSync(path.join(dir, name))
+  }
 }
 
 // Returns the backup's path, or null when there was nothing to protect: no database yet, an empty
-// one, or no pending migrations
+// one, no pending migrations, or a copy already made for this very set of pending migrations (a
+// crash loop on a failing migration must not push the one good copy out by restarting)
 export const backupBeforeMigrating = (
   dbFile: string,
   migrationsDir: string,
   now = new Date()
 ): string | null => {
   if (!existsSync(dbFile) || statSync(dbFile).size === 0) return null
-  if (!pendingMigrations(dbFile, migrationsDir).length) return null
+  const pending = pendingMigrations(dbFile, migrationsDir)
+  if (!pending.length) return null
+  const hash = setHash(pending)
+  if (backupsOf(dbFile).some((name) => name.endsWith(`-${hash}.db`))) return null
   const base = path.basename(dbFile, path.extname(dbFile))
-  const target = path.join(path.dirname(dbFile), `${base}-${PREFIX}${stamp(now)}.db`)
+  const file = `${base}-${PREFIX}${stamp(now)}-${hash}.db`
+  const target = path.join(path.dirname(dbFile), file)
   if (existsSync(target)) rmSync(target)
   const db = new DatabaseSync(dbFile)
   try {
@@ -77,7 +98,7 @@ export const backupBeforeMigrating = (
   } finally {
     db.close()
   }
-  pruneBackups(dbFile)
+  pruneBackups(dbFile, KEEP, file)
   return target
 }
 
