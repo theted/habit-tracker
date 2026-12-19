@@ -92,22 +92,70 @@ export const addTrack = async (userId: number, habitId: number, date?: Date) => 
   return prisma.track.create({ data: { habitId, ...(date && { date }) }, select: trackSelect })
 }
 
+// Habit names are unique per user, ignoring case. This is an expression index, which Prisma's
+// schema can't express, and it is made here rather than by a migration: a migration would fail
+// (and keep the container from starting) on a database that already holds duplicates. Those are
+// listed in the log and left alone for the owner to merge, and the index waits until they're gone.
+export const ensureHabitTitleIndex = async () => {
+  const duplicates = await prisma.$queryRaw<
+    { userId: number; title: string; ids: string }[]
+  >`SELECT userId, lower(title) AS title, group_concat(id) AS ids FROM Habit
+    GROUP BY userId, lower(title) HAVING count(*) > 1`
+  if (duplicates.length) {
+    for (const { userId, title, ids } of duplicates) {
+      console.warn(`Duplicate habit "${title}" for user ${userId} (habit ids ${ids})`)
+    }
+    console.warn('Not enforcing unique habit names until the duplicates are merged or renamed')
+    return false
+  }
+  await prisma.$executeRawUnsafe(
+    'CREATE UNIQUE INDEX IF NOT EXISTS "Habit_userId_title_nocase_key" ON "Habit"("userId", lower("title"))'
+  )
+  return true
+}
+
 // For scripts and hooks, which know a habit by its name (POST /api/track): logs an entry for the
-// habit called that, ignoring case, and creates the habit first if there's none
-export const trackByName = async (
-  userId: number,
-  { habit: title, date, emoji, color }: TrackByName
-) => {
+// habit called that, ignoring case, and creates the habit first if there's none. Two calls at once
+// (a hook firing twice) must not both create it: calls for one user take turns, which covers a
+// database that still has duplicates, and the unique index, when present, covers anything else.
+const creating = new Map<number, Promise<unknown>>()
+
+const findHabitByTitle = async (userId: number, title: string) => {
   const select = { id: true, title: true, emoji: true } satisfies Prisma.HabitSelect
   const habits = await prisma.habit.findMany({ where: { userId }, select, orderBy: { id: 'asc' } })
-  const existing = habits.find((habit) => habit.title.toLowerCase() === title.toLowerCase())
-  const habit =
-    existing ?? (await prisma.habit.create({ data: { userId, title, emoji, color }, select }))
+  return { select, habit: habits.find((h) => h.title.toLowerCase() === title.toLowerCase()) }
+}
+
+export const trackByName = async (userId: number, input: TrackByName) => {
+  const previous = creating.get(userId) ?? Promise.resolve()
+  const turn = previous.catch(() => {}).then(() => getOrCreateHabit(userId, input))
+  creating.set(userId, turn)
+  turn
+    .catch(() => {})
+    .finally(() => {
+      if (creating.get(userId) === turn) creating.delete(userId)
+    })
+  const { habit, created } = await turn
   const track = await prisma.track.create({
-    data: { habitId: habit.id, ...(date && { date }) },
+    data: { habitId: habit.id, ...(input.date && { date: input.date }) },
     select: trackSelect
   })
-  return { habit, track, created: !existing }
+  return { habit, track, created }
+}
+
+const getOrCreateHabit = async (userId: number, { habit: title, emoji, color }: TrackByName) => {
+  const { select, habit: existing } = await findHabitByTitle(userId, title)
+  if (existing) return { habit: existing, created: false }
+  try {
+    const habit = await prisma.habit.create({ data: { userId, title, emoji, color }, select })
+    return { habit, created: true }
+  } catch (err) {
+    // Another process won the race; use its habit
+    if (!isTaken(err)) throw err
+    const { habit } = await findHabitByTitle(userId, title)
+    if (!habit) throw err
+    return { habit, created: false }
+  }
 }
 
 export const deleteTrack = async (userId: number, id: number) => {

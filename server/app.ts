@@ -62,7 +62,8 @@ const MINUTE = 60_000
 const MESSAGES = {
   wrongLogin: 'Wrong username or password',
   wrongPassword: "That's not your current password",
-  taken: 'That username is taken'
+  taken: 'That username is taken',
+  habitTaken: 'You already have a habit with that name'
 }
 
 const issue = (path: string, message: string) => ({ error: message, issues: [{ path, message }] })
@@ -219,16 +220,23 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   })
 
   router.post('/habits', async (req, res) => {
-    res.status(201).json(await db.createHabit(req.user!.id, habitCreate.parse(req.body)))
+    try {
+      res.status(201).json(await db.createHabit(req.user!.id, habitCreate.parse(req.body)))
+    } catch (err) {
+      if (!db.isTaken(err)) throw err
+      res.status(409).json(issue('title', MESSAGES.habitTaken))
+    }
   })
 
   router.patch('/habits/:id', async (req, res) => {
-    const habit = await db.updateHabit(
-      req.user!.id,
-      id.parse(req.params.id),
-      habitUpdate.parse(req.body)
-    )
-    res.json(habit)
+    try {
+      res.json(
+        await db.updateHabit(req.user!.id, id.parse(req.params.id), habitUpdate.parse(req.body))
+      )
+    } catch (err) {
+      if (!db.isTaken(err)) throw err
+      res.status(409).json(issue('title', MESSAGES.habitTaken))
+    }
   })
 
   router.delete('/habits/:id', async (req, res) => {

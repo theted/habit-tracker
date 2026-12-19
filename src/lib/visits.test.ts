@@ -38,7 +38,7 @@ describe('countVisits', () => {
     await setUp('https://news.example/item?id=1')
 
     expect(sent).toEqual([
-      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker&r=https%3A%2F%2Fnews.example%2Fitem%3Fid%3D1'
+      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker&r=https%3A%2F%2Fnews.example%2Fitem%3Fid%3D1&n=1'
     ])
   })
 
@@ -47,9 +47,10 @@ describe('countVisits', () => {
     await router.push('/habits/1')
     await router.push('/habits/2')
 
+    // Numbered, so the browser can't reuse one already-loaded pixel for every view
     expect(sent.slice(1)).toEqual([
-      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker',
-      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker'
+      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker&n=2',
+      'https://visits.sundbergsolutions.se/v.gif?s=habit-tracker&n=3'
     ])
   })
 

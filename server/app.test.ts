@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import request from 'supertest'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, type AppOptions } from './app.js'
-import { prisma } from './db.js'
+import { ensureHabitTitleIndex, prisma } from './db.js'
 import { verifyPassword } from './passwords.js'
 import { COOKIE } from './sessions.js'
 
@@ -627,6 +627,67 @@ describe('tracking with a key', () => {
 
     expect((await track(token, { habit: 'Run' })).body.created).toBe(true)
     expect((await alice.get('/api/habits')).body[0].tracks).toEqual([])
+  })
+
+  describe('getting or creating the habit', () => {
+    const dropIndex = () =>
+      prisma.$executeRawUnsafe('DROP INDEX IF EXISTS "Habit_userId_title_nocase_key"')
+
+    afterEach(async () => {
+      await prisma.habit.deleteMany()
+      await ensureHabitTitleIndex()
+    })
+
+    it('makes one habit when parallel calls name it, with or without the index', async () => {
+      for (const withIndex of [true, false]) {
+        await prisma.habit.deleteMany()
+        if (withIndex) await ensureHabitTitleIndex()
+        else await dropIndex()
+        const client = await signUp()
+        const { token } = await keyFor(client)
+
+        const responses = await Promise.all(
+          ['Work on X', 'work on x', 'WORK ON X', 'Work on X'].map((habit) =>
+            track(token, { habit })
+          )
+        )
+
+        expect(responses.map((res) => res.status)).toEqual([201, 201, 201, 201])
+        expect(responses.filter((res) => res.body.created)).toHaveLength(1)
+        const habits = (await client.get('/api/habits')).body
+        expect(habits).toHaveLength(1)
+        expect(habits[0].tracks).toHaveLength(4)
+      }
+    })
+
+    it('refuses a second habit with the same name, ignoring case', async () => {
+      await ensureHabitTitleIndex()
+      const client = await signUp()
+      const bob = await signUp()
+      await client.post('/api/habits', { title: 'Run' })
+      const other = (await client.post('/api/habits', { title: 'Walk' })).body
+
+      const dup = await client.post('/api/habits', { title: 'run' })
+      const rename = await client.patch(`/api/habits/${other.id}`, { title: 'RUN' })
+
+      expect([dup.status, rename.status]).toEqual([409, 409])
+      expect(dup.body.issues[0].path).toBe('title')
+      expect((await bob.post('/api/habits', { title: 'Run' })).status).toBe(201)
+    })
+
+    it('leaves existing duplicates alone and waits to enforce the index', async () => {
+      await dropIndex()
+      const client = await signUp()
+      await client.post('/api/habits', { title: 'Run' })
+      await client.post('/api/habits', { title: 'run' })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      expect(await ensureHabitTitleIndex()).toBe(false)
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Duplicate habit "run"'))
+      warn.mockRestore()
+      expect(await prisma.habit.count()).toBe(2)
+    })
   })
 
   it('needs a valid key; a session is not enough', async () => {

@@ -32,6 +32,9 @@ model Session {
   @@index([userId])
 }
 
+// A unique index on (userId, lower(title)) also exists, created at runtime by ensureHabitTitleIndex
+// (server/db.ts) because Prisma can't express it. `prisma db push` and migrations that redefine
+// the table drop it; it is recreated on the next boot.
 model Habit {
   id          Int      @id @default(autoincrement())
   title       String
