@@ -42,6 +42,7 @@ export const makeRouter = () =>
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/habits/:id', name: 'habit', component: { template: '<div />' } },
       { path: '/login', name: 'login', component: { template: '<div />' } },
+      { path: '/year', name: 'year', component: { template: '<div />' } },
       { path: '/agents', name: 'agents', component: { template: '<div />' } },
       { path: '/settings', name: 'settings', component: { template: '<div />' } }
     ]

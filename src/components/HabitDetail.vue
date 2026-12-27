@@ -30,6 +30,7 @@ import HeatmapGrid from './HeatmapGrid.vue'
 import LogPastEntry from './LogPastEntry.vue'
 import StatTile from './StatTile.vue'
 import TrackButton from './TrackButton.vue'
+import WeeklyTrend from './WeeklyTrend.vue'
 import AppButton from './ui/AppButton.vue'
 import SegmentedControl from './ui/SegmentedControl.vue'
 
@@ -281,6 +282,7 @@ const deleteMessage = computed(() => {
       />
     </section>
 
+    <WeeklyTrend :dates :began="since" :now />
     <HabitTiming :dates :now />
     <HabitRhythm :dates :now />
 
