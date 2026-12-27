@@ -4,6 +4,9 @@ Keep count of your habits, good and bad. Tap + every time you do something; the 
 streaks, a year at a glance, and when and on which days you tend to do it. Everyone gets their own
 account.
 
+The home page is made to be read at a glance: today's taps as tally marks, and each habit's card
+takes on its colour once it's done.
+
 ![A habit's page: Coffee, with its streak and totals, a heatmap of the past year and a bar chart of the last 30 days](docs/screenshot.png)
 
 Each habit also gets its usual time of day (and whether that's drifting earlier or later), a punch
@@ -13,6 +16,14 @@ Times of day wrap round midnight, so a habit done at 23:50 and 00:10 counts as o
 habit. The maths is in [src/lib/timing.ts](src/lib/timing.ts).
 
 ![The home page: a card per habit with today's count, its streak and the last two weeks, and a timeline of a typical day](docs/screenshot-home.png)
+
+Week by week shows whether a habit is happening more or less than it used to. The year in review
+(`/year`, or `/year?y=2026`) adds the year up: a dot for every day, its records, each habit month by
+month, and which habits tend to land on the same days. It only claims what there's data for: months
+before a habit began aren't counted as zeros, and comparisons wait until there are enough days
+([src/lib/year.ts](src/lib/year.ts)).
+
+![The year in review: the year's entries in large figures over a calendar with a dot for every day](docs/screenshot-year.png)
 
 AI agents get a diary too: connected over [MCP](#agents), Claude Code and friends report good
 times, annoying times, the times you were annoying, and anything else, and the Agents page charts
@@ -111,7 +122,9 @@ Username and password, with the choices that current guidance (OWASP, NIST SP 80
 - **Guessing** is slowed by in-memory rate limits on logins (per account and per address),
   sign-ups and password checks. An unknown username takes as long to reject as a wrong password.
 - **Headers**: a strict Content-Security-Policy (no inline scripts), `X-Frame-Options`,
-  `nosniff`, and HSTS over HTTPS.
+  `nosniff`, and HSTS over HTTPS. API answers are `no-store`.
+- **Limits**: an account holds at most 200 habits and 20 agent keys, and can add 600 habits and
+  entries per ten minutes.
 
 `SIGNUP=closed` turns off sign-up, leaving logins only.
 
