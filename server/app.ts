@@ -104,6 +104,17 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
     next()
   })
 
+  // For vitals, once a minute: the server runs and reads its database
+  router.get('/health', async (_req, res) => {
+    try {
+      await db.prisma.$queryRaw`SELECT 1`
+      res.json({ ok: true })
+    } catch (err) {
+      console.error('Health check:', err)
+      res.status(503).json({ ok: false })
+    }
+  })
+
   // Who's asking: the session cookie, checked on every request
   router.use(async (req, res, next) => {
     const token = readSessionCookie(req)

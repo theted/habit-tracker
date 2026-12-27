@@ -61,6 +61,24 @@ beforeEach(async () => {
   await prisma.user.update({ where: { id: 1 }, data: { username: 'owner', passwordHash: null } })
 })
 
+describe('health', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('tells anyone that the server and its database work', async () => {
+    const res = await browser().get('/api/health')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ ok: true })
+  })
+
+  it('answers 503 without details when the database fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('disk I/O error'))
+    const res = await browser().get('/api/health')
+    expect(res.status).toBe(503)
+    expect(res.body).toEqual({ ok: false })
+  })
+})
+
 describe('signing up', () => {
   it('reports nobody logged in, and whether sign-up is open', async () => {
     const res = await browser().get('/api/auth/status')
