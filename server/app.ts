@@ -54,6 +54,7 @@ export interface AppOptions {
     signupsPerIp?: number
     reportsPerHour?: number
     tracksPerHour?: number
+    writesPerTenMinutes?: number
   }
 }
 
@@ -78,6 +79,14 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   const signupsPerIp = new RateLimiter(limits.signupsPerIp ?? 10, 60 * MINUTE)
   // Checking the current password in Settings is another way to guess it
   const passwordChecks = new RateLimiter(limits.loginPerAccount ?? 10, 15 * MINUTE)
+  // New habits and entries per account: far more than anyone taps, far less than a loop sends
+  const writes = new RateLimiter(limits.writesPerTenMinutes ?? 600, 10 * MINUTE)
+
+  const limitWrites = (req: Request, res: Response, next: NextFunction) => {
+    const wait = writes.hit(String(req.user!.id))
+    if (wait) return tooManyRequests(res, wait)
+    next()
+  }
 
   const startSession = async (req: Request, res: Response, userId: number) => {
     const { token, expiresAt } = await createSession(userId)
@@ -88,6 +97,12 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
     const user = await db.findUserById(userId)
     return !!user?.passwordHash && verifyPassword(user.passwordHash, password)
   }
+
+  // Answers hold one person's data: nothing along the way should keep a copy
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
 
   // Who's asking: the session cookie, checked on every request
   router.use(async (req, res, next) => {
@@ -133,7 +148,8 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   router.post('/auth/login', async (req, res) => {
     const { username, password } = credentials.parse(req.body)
     const accountKey = `${req.ip}|${username}`
-    const wait = loginPerAccount.hit(accountKey) || loginPerIp.hit(req.ip ?? '')
+    // The address first: once it's over its limit, new usernames aren't remembered
+    const wait = loginPerIp.hit(req.ip ?? '') || loginPerAccount.hit(accountKey)
     if (wait) return tooManyRequests(res, wait)
 
     const user = await db.findUserByUsername(username)
@@ -219,7 +235,7 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
     res.json(habit)
   })
 
-  router.post('/habits', async (req, res) => {
+  router.post('/habits', limitWrites, async (req, res) => {
     try {
       res.status(201).json(await db.createHabit(req.user!.id, habitCreate.parse(req.body)))
     } catch (err) {
@@ -245,7 +261,7 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   })
 
   // Logs one entry: now, or at a given date for a check-in that was forgotten
-  router.post('/habits/:id/tracks', async (req, res) => {
+  router.post('/habits/:id/tracks', limitWrites, async (req, res) => {
     const { date } = trackCreate.parse(req.body ?? {})
     res.status(201).json(await db.addTrack(req.user!.id, id.parse(req.params.id), date))
   })
@@ -320,6 +336,10 @@ const errorHandler = (
       error: err.issues[0]?.message ?? 'Bad Request',
       issues: err.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message }))
     })
+    return
+  }
+  if (err instanceof db.LimitError) {
+    res.status(409).json({ error: err.message })
     return
   }
   const status = db.isNotFound(err) ? 404 : (err.status ?? 500)

@@ -65,7 +65,8 @@ export const clearSessionCookie = (req: Request, res: Response) =>
 export const readSessionCookie = (req: Request) => {
   for (const pair of req.headers.cookie?.split(';') ?? []) {
     const [name, ...value] = pair.trim().split('=')
-    if (name === COOKIE) return decodeURIComponent(value.join('='))
+    // Tokens are base64url, so there's nothing to decode, and nothing that can fail to
+    if (name === COOKIE) return value.join('=')
   }
   return undefined
 }

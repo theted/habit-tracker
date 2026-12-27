@@ -818,3 +818,55 @@ describe('errors', () => {
     expect(res.status).toBe(400)
   })
 })
+
+describe('limits', () => {
+  it('treats an unreadable session cookie as logged out', async () => {
+    const res = await browser().get('/api/auth/status').set('Cookie', `${COOKIE}=%E0%A4%A`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.user).toBeNull()
+  })
+
+  it('keeps answers out of caches', async () => {
+    const client = await signUp()
+
+    const res = await client.get('/api/habits')
+
+    expect(res.headers['cache-control']).toBe('no-store')
+  })
+
+  it('caps the habits an account can have', async () => {
+    const client = await signUp()
+    await prisma.habit.createMany({
+      data: Array.from({ length: 200 }, (_, i) => ({ title: `Habit ${i}`, userId: client.user.id }))
+    })
+
+    const res = await client.post('/api/habits', { title: 'One more' })
+
+    expect(res.status).toBe(409)
+    expect(res.body.error).toContain('200 habits')
+  })
+
+  it('caps the agent keys an account can have', async () => {
+    const client = await signUp()
+    for (let i = 0; i < 20; i++) await client.post('/api/tokens', { name: `Key ${i}` })
+
+    const res = await client.post('/api/tokens', { name: 'One more' })
+
+    expect(res.status).toBe(409)
+    expect(await prisma.apiToken.count({ where: { userId: client.user.id } })).toBe(20)
+  })
+
+  it('slows down a flood of entries', async () => {
+    const client = await signUp(createApp({ ...relaxed, limits: { writesPerTenMinutes: 3 } }))
+    const habit = (await client.post('/api/habits', { title: 'Tap' })).body
+    const tap = () => client.post(`/api/habits/${habit.id}/tracks`)
+
+    expect((await tap()).status).toBe(201)
+    expect((await tap()).status).toBe(201)
+    const res = await tap()
+
+    expect(res.status).toBe(429)
+    expect(res.headers['retry-after']).toBeDefined()
+  })
+})
