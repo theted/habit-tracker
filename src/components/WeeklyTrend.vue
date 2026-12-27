@@ -116,25 +116,28 @@ const caption = computed(() => {
           </span>
         </span>
       </figcaption>
-      <table class="sr-only">
-        <caption>
-          Entries per week
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Week of</th>
-            <th scope="col">Entries</th>
-            <th scope="col">Four-week average</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="week in weeks" :key="week.start.getTime()">
-            <th scope="row">{{ format(week.start, 'd MMMM yyyy') }}</th>
-            <td>{{ week.count }}{{ week.current ? ' so far' : '' }}</td>
-            <td>{{ week.average === undefined ? '' : figure(week.average) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- A table ignores a 1px width, so the wrapper is what hides it -->
+      <div class="sr-only">
+        <table>
+          <caption>
+            Entries per week
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Week of</th>
+              <th scope="col">Entries</th>
+              <th scope="col">Four-week average</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="week in weeks" :key="week.start.getTime()">
+              <th scope="row">{{ format(week.start, 'd MMMM yyyy') }}</th>
+              <td>{{ week.count }}{{ week.current ? ' so far' : '' }}</td>
+              <td>{{ week.average === undefined ? '' : figure(week.average) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </figure>
   </section>
 </template>

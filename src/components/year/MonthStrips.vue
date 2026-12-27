@@ -56,23 +56,26 @@ const summary = ({ months, total, activeDays, bestStreak }: HabitYear) => {
           {{ month.initial }}
         </span>
       </div>
-      <table class="sr-only">
-        <caption>
-          {{
-            row.habit.title
-          }}
-          by month in
-          {{
-            year
-          }}
-        </caption>
-        <tbody>
-          <tr v-for="(count, month) in row.months" :key="month">
-            <th scope="row">{{ MONTHS[month]!.name }}</th>
-            <td>{{ count ?? 'not tracked' }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- A table ignores a 1px width, so the wrapper is what hides it -->
+      <div class="sr-only">
+        <table>
+          <caption>
+            {{
+              row.habit.title
+            }}
+            by month in
+            {{
+              year
+            }}
+          </caption>
+          <tbody>
+            <tr v-for="(count, month) in row.months" :key="month">
+              <th scope="row">{{ MONTHS[month]!.name }}</th>
+              <td>{{ count ?? 'not tracked' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </li>
   </ul>
 </template>

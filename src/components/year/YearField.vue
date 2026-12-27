@@ -67,19 +67,22 @@ const caption = computed(() => {
       </div>
     </div>
     <figcaption class="text-xs text-muted" aria-live="polite">{{ caption }}</figcaption>
-    <table class="sr-only">
-      <caption>
-        Entries per month in
-        {{
-          year
-        }}
-      </caption>
-      <tbody>
-        <tr v-for="month in months" :key="month.name">
-          <th scope="row">{{ month.long }}</th>
-          <td>{{ month.total }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- A table ignores a 1px width, so the wrapper is what hides it -->
+    <div class="sr-only">
+      <table>
+        <caption>
+          Entries per month in
+          {{
+            year
+          }}
+        </caption>
+        <tbody>
+          <tr v-for="month in months" :key="month.name">
+            <th scope="row">{{ month.long }}</th>
+            <td>{{ month.total }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </figure>
 </template>
