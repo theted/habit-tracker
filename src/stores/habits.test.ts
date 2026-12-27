@@ -126,4 +126,48 @@ describe('useHabitsStore', () => {
     await expect(store.untrack(habitId, 7)).resolves.toEqual(track)
     expect(store.habits[0]!.tracks).toEqual([])
   })
+
+  it('picks up entries logged elsewhere when refreshed', async () => {
+    const habit = makeHabit()
+    const store = useHabitsStore()
+    mockFetch(() => json([habit]))
+    await store.load()
+
+    const tracks = [{ id: 1, date: '2026-12-27T08:00:00.000Z' }]
+    mockFetch(() => json([{ ...habit, tracks }]))
+    await store.refresh()
+
+    expect(store.byId(habit.id)!.tracks).toEqual(tracks)
+  })
+
+  it('ignores a refresh that was overtaken by a tap', async () => {
+    const habit = makeHabit()
+    const store = useHabitsStore()
+    mockFetch(() => json([habit]))
+    await store.load()
+
+    // The list is asked for, then a tap is saved before the old list arrives
+    const stale = deferredFetch()
+    const refreshing = store.refresh()
+    const saved = { id: 7, habitId: habit.id, date: '2026-12-27T09:00:00.000Z' }
+    mockFetch(() => json(saved, 201))
+    await store.track(habit.id)
+    stale.respond(json([{ ...habit, tracks: [] }]))
+    await refreshing
+
+    expect(store.byId(habit.id)!.tracks.map((track) => track.id)).toEqual([7])
+  })
+
+  it("doesn't bring habits back after a logout", async () => {
+    const stale = deferredFetch()
+    const store = useHabitsStore()
+    const loading = store.load()
+
+    store.reset()
+    stale.respond(json([makeHabit()]))
+    await loading
+
+    expect(store.habits).toEqual([])
+    expect(store.status).toBe('idle')
+  })
 })

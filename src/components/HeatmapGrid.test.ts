@@ -33,4 +33,15 @@ describe('HeatmapGrid', () => {
     await cells[0]!.trigger('mouseenter')
     expect(wrapper.text()).toContain('2 entries on Monday 12 October 2026')
   })
+
+  // Around New Year the year on show starts in the last week of a December
+  it('leaves room between month names', () => {
+    const wrapper = mount(HeatmapGrid, {
+      props: { days: new Map(), now: new Date('2027-01-01T12:00:00Z') }
+    })
+    const names = wrapper.findAll('[data-month]').map((label) => label.text())
+
+    expect(names.slice(0, 2)).toEqual(['', 'Jan'])
+    expect(names.at(-4)).toBe('Dec')
+  })
 })

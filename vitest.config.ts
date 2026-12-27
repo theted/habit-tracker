@@ -29,8 +29,7 @@ export default mergeConfig(
             environment: 'node',
             include: ['server/**/*.test.ts'],
             globalSetup: ['server/test/global-setup.ts'],
-            // One SQLite file, so one test file at a time
-            fileParallelism: false,
+            setupFiles: ['server/test/setup.ts'],
             env: {
               DATABASE_URL: 'file:./node_modules/.tmp/api-test.db',
               HABITS_PASSWORD: 'test-password'

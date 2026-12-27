@@ -8,14 +8,15 @@ const { days, now, weeks = 53 } = defineProps<{ days: DayCounts; now: Date; week
 const columns = computed(() => heatmap(days, weeks, now))
 
 // A month's name over the first column that starts in it
-const monthLabels = computed(() =>
-  columns.value.map((column, i) => {
-    const month = column[0]!.date.getMonth()
-    return i === 0 || month !== columns.value[i - 1]![0]!.date.getMonth()
-      ? format(column[0]!.date, 'MMM')
-      : ''
+const monthLabels = computed(() => {
+  const months = columns.value.map((column) => column[0]!.date.getMonth())
+  return months.map((month, i) => {
+    // The oldest column is often the last week of a month: its name would run into the next one
+    const starts =
+      i === 0 ? months[1] === undefined || months[1] === month : month !== months[i - 1]
+    return starts ? format(columns.value[i]![0]!.date, 'MMM') : ''
   })
-)
+})
 
 const LEVELS = ['bg-line', 'bg-habit/25', 'bg-habit/50', 'bg-habit/75', 'bg-habit']
 const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', '']
@@ -50,7 +51,7 @@ onMounted(() => {
           <span v-for="(weekday, i) in WEEKDAYS" :key="i" class="h-3">{{ weekday }}</span>
         </div>
         <div v-for="(column, w) in columns" :key="w" class="relative flex flex-col gap-[3px] pt-5">
-          <span class="absolute top-0 left-0 text-[10px] whitespace-nowrap text-muted">
+          <span data-month class="absolute top-0 left-0 text-[10px] whitespace-nowrap text-muted">
             {{ monthLabels[w] }}
           </span>
           <span

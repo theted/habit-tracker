@@ -21,6 +21,7 @@ const router = createRouter({
     },
     // The 2023 app's address for a habit
     { path: '/habit/:id(\\d+)', redirect: (to) => ({ name: 'habit', params: to.params }) },
+    { path: '/year', name: 'year', component: () => import('../views/YearView.vue') },
     { path: '/agents', name: 'agents', component: () => import('../views/AgentsView.vue') },
     { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
     {

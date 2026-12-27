@@ -7,6 +7,7 @@ import { habitStyle } from '../lib/colors'
 import { lastDays } from '../lib/stats'
 import type { Habit } from '../types'
 import MiniBars from './MiniBars.vue'
+import TallyMarks from './TallyMarks.vue'
 import TrackButton from './TrackButton.vue'
 import AnimatedNumber from './ui/AnimatedNumber.vue'
 
@@ -18,59 +19,65 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
 </script>
 
 <template>
+  <!-- Done and not yet done have to differ at a glance: the whole card takes the habit's colour -->
   <article
-    class="group relative flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition duration-300 ease-spring hover:-translate-y-0.5 hover:shadow-lifted"
+    class="relative grid content-start gap-4 rounded-3xl border-2 p-4 transition-colors duration-500 sm:p-5"
+    :class="summary.today ? 'card-done border-habit bg-habit/12' : 'border-line bg-surface'"
     :style="habitStyle(habit.color)"
   >
     <RouterLink
       :to="{ name: 'habit', params: { id: habit.id } }"
-      class="absolute inset-0 rounded-2xl"
+      class="absolute inset-0 rounded-3xl"
       :aria-label="`${habit.title}: statistics and history`"
     />
-    <div class="flex items-start gap-3">
-      <span
-        class="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-habit/15 text-2xl"
-      >
+    <div class="flex items-center gap-3">
+      <span class="relative shrink-0 text-3xl" aria-hidden="true">
         {{ habit.emoji }}
         <Transition name="pop">
           <span
             v-if="summary.today"
-            class="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-habit text-white ring-2 ring-surface"
+            class="absolute -right-1.5 -bottom-1 grid size-4.5 place-items-center rounded-full bg-fg text-bg"
             title="Done today"
           >
-            <Check class="size-3" :stroke-width="3" aria-hidden="true" />
+            <Check class="size-3" :stroke-width="3.5" />
           </span>
         </Transition>
       </span>
       <div class="min-w-0 flex-1">
-        <h2 class="truncate font-semibold">{{ habit.title }}</h2>
-        <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-          <span><AnimatedNumber :value="summary.today" /> today</span>
-          <span
-            v-if="summary.currentStreak > 1"
-            class="inline-flex items-center gap-0.5"
-            :title="`${summary.currentStreak}-day streak`"
-          >
-            · <Flame class="size-3.5 text-orange-500" aria-hidden="true" />
-            {{ summary.currentStreak }} days
-          </span>
+        <h2 class="truncate text-lg leading-tight font-semibold">{{ habit.title }}</h2>
+        <p class="mt-0.5 flex items-center gap-1 text-sm text-muted">
+          <template v-if="summary.currentStreak > 1">
+            <Flame class="size-3.5 text-orange-500" aria-hidden="true" />
+            {{ summary.currentStreak }} days in a row
+          </template>
+          <template v-else>{{ summary.total ? `${summary.total} in all` : 'Brand new' }}</template>
         </p>
       </div>
       <TrackButton
-        class="relative z-10"
+        class="z-10"
         :color="habit.color"
         :label="`Log ${habit.title}`"
         @track="track(habit)"
       />
     </div>
+
+    <div class="flex min-h-11 items-center justify-between gap-3">
+      <TallyMarks :count="summary.today" />
+      <p class="text-sm whitespace-nowrap text-muted" :class="{ 'ml-auto': summary.today }">
+        <span v-if="summary.today">
+          <AnimatedNumber
+            class="text-4xl font-extrabold tracking-tight text-fg"
+            :value="summary.today"
+          />
+          today
+        </span>
+        <span v-else>Not yet today</span>
+      </p>
+    </div>
+
     <MiniBars
-      class="mt-5"
       :values="fortnight"
       :label="`Entries over the last 14 days: ${fortnight.join(', ')}`"
     />
-    <div class="mt-2 flex justify-between text-[11px] text-muted" aria-hidden="true">
-      <span>2 weeks ago</span>
-      <span>Today</span>
-    </div>
   </article>
 </template>

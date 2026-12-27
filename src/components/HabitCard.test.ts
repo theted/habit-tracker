@@ -78,6 +78,21 @@ describe('HabitCard', () => {
     expect(wrapper.text()).toContain('2 today')
   })
 
+  it('keeps one toast up however fast the taps come', async () => {
+    const { wrapper } = await mountCard()
+    let id = 100
+    mockFetch(() => json({ id: ++id, habitId: 1, date: '2026-10-13T15:00:00.000Z' }, 201))
+    const button = wrapper.get('button[aria-label="Log Read"]')
+
+    for (let tap = 0; tap < 3; tap++) {
+      await button.trigger('click')
+      await flushPromises()
+    }
+
+    expect(useToastStore().toasts).toHaveLength(1)
+    expect(wrapper.findAll('[data-stroke]')).toHaveLength(5)
+  })
+
   it('says so when logging fails', async () => {
     const { wrapper } = await mountCard()
     mockFetch(() => json({ error: 'Internal Server Error' }, 500))

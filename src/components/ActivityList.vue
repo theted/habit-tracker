@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { format, isSameYear, isToday, isYesterday } from 'date-fns'
+import { format, isSameDay, isSameYear, subDays } from 'date-fns'
 import { computed, ref } from 'vue'
+import { useMinuteClock } from '../composables/useMinuteClock'
 import { useTracking } from '../composables/useTracking'
 import { dayKey } from '../lib/stats'
 import type { Habit, Track } from '../types'
@@ -14,12 +15,15 @@ const { untrack } = useTracking()
 const PAGE = 25
 const limit = ref(PAGE)
 
+// Ticks, so "Today" moves on at midnight on a page left open
+const now = useMinuteClock()
+
 const dayLabel = (date: Date) =>
-  isToday(date)
+  isSameDay(date, now.value)
     ? 'Today'
-    : isYesterday(date)
+    : isSameDay(date, subDays(now.value, 1))
       ? 'Yesterday'
-      : format(date, isSameYear(date, new Date()) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy')
+      : format(date, isSameYear(date, now.value) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy')
 
 const groups = computed(() => {
   const result: { key: string; label: string; entries: (Track & { time: string })[] }[] = []

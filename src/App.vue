@@ -2,8 +2,10 @@
 import { useRoute } from 'vue-router'
 import AppHeader from './components/AppHeader.vue'
 import ToastHost from './components/ToastHost.vue'
+import { useHabitsRefresh } from './composables/useHabitsRefresh'
 
 const route = useRoute()
+useHabitsRefresh()
 </script>
 
 <template>

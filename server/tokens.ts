@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { NotFoundError, prisma } from './db.js'
+import { LimitError, MAX_KEYS, NotFoundError, prisma } from './db.js'
 
 // The keys AI agents use for /mcp. Like session tokens they carry 256 random bits and only their
 // SHA-256 is stored, so the database holds nothing that would let anyone in. The prefix makes a
@@ -15,6 +15,11 @@ const TOUCH_EVERY = 60_000
 const tokenSelect = { id: true, name: true, createdAt: true, lastUsedAt: true } as const
 
 export const createApiToken = async (userId: number, name: string) => {
+  // Each key has its own hourly allowance, so their number needs a limit too
+  const count = await prisma.apiToken.count({ where: { userId } })
+  if (count >= MAX_KEYS) {
+    throw new LimitError(`The most is ${MAX_KEYS} keys, and you have ${count}.`)
+  }
   const token = PREFIX + randomBytes(32).toString('base64url')
   const apiToken = await prisma.apiToken.create({
     data: { hash: hashToken(token), name, userId },

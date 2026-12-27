@@ -18,6 +18,20 @@ export const prisma = new PrismaClient({
 // confirms that another user's habit exists
 export class NotFoundError extends Error {}
 
+// Generous for one person, but a ceiling on what one account can make the server store and send
+export const MAX_HABITS = 200
+export const MAX_KEYS = 20
+
+// The account is full of something; the message says what to do about it
+export class LimitError extends Error {}
+
+const assertRoomForHabit = async (userId: number) => {
+  const count = await prisma.habit.count({ where: { userId } })
+  if (count >= MAX_HABITS) {
+    throw new LimitError(`The most is ${MAX_HABITS} habits, and you have ${count}.`)
+  }
+}
+
 // P2025: the row to update or delete doesn't exist (or isn't the user's)
 export const isNotFound = (err: unknown) =>
   err instanceof NotFoundError ||
@@ -70,11 +84,13 @@ export const listHabits = (userId: number) =>
 export const getHabit = (userId: number, id: number) =>
   prisma.habit.findFirst({ where: { id, userId }, select: habitSelect })
 
-export const createHabit = (userId: number, input: HabitCreate) =>
-  prisma.habit.create({
+export const createHabit = async (userId: number, input: HabitCreate) => {
+  await assertRoomForHabit(userId)
+  return prisma.habit.create({
     data: { ...input, user: { connect: { id: userId } } },
     select: habitSelect
   })
+}
 
 export const updateHabit = (userId: number, id: number, input: HabitUpdate) =>
   prisma.habit.update({ where: { id, userId }, data: input, select: habitSelect })
@@ -146,6 +162,7 @@ export const trackByName = async (userId: number, input: TrackByName) => {
 const getOrCreateHabit = async (userId: number, { habit: title, emoji, color }: TrackByName) => {
   const { select, habit: existing } = await findHabitByTitle(userId, title)
   if (existing) return { habit: existing, created: false }
+  await assertRoomForHabit(userId)
   try {
     const habit = await prisma.habit.create({ data: { userId, title, emoji, color }, select })
     return { habit, created: true }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { Check } from '@lucide/vue'
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import BrandMark from '../components/BrandMark.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import PasswordField from '../components/ui/PasswordField.vue'
 import TextField from '../components/ui/TextField.vue'
@@ -70,10 +70,8 @@ const submit = async () => {
       ref="card"
       class="w-full max-w-sm rounded-3xl border border-line bg-surface p-8 shadow-lifted"
     >
-      <span
-        class="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-violet-500 to-fuchsia-500 text-white shadow-card"
-      >
-        <Check class="size-6" :stroke-width="3" aria-hidden="true" />
+      <span class="grid size-12 place-items-center rounded-2xl bg-fg text-bg">
+        <BrandMark class="h-6 w-8" />
       </span>
       <Transition name="page" mode="out-in">
         <div :key="mode">
