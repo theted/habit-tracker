@@ -66,6 +66,19 @@ describe('ActivityList', () => {
     expect(wrapper.findAll('li')).toHaveLength(4)
   })
 
+  it('moves the day labels on at midnight, on a page left open', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-10-13T23:59:30Z'),
+      toFake: ['Date', 'setInterval', 'clearInterval']
+    })
+    const { wrapper } = await mountList()
+    expect(wrapper.get('h3').text()).toBe('Today · 2')
+
+    await vi.advanceTimersByTimeAsync(61_000)
+
+    expect(wrapper.get('h3').text()).toBe('Yesterday · 2')
+  })
+
   it('says when there is nothing yet', async () => {
     const { wrapper } = await mountWithApp(ActivityList, { habit: makeHabit() })
     expect(wrapper.text()).toContain('No entries yet')
