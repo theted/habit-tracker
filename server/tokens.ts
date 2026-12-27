@@ -16,8 +16,9 @@ const tokenSelect = { id: true, name: true, createdAt: true, lastUsedAt: true } 
 
 export const createApiToken = async (userId: number, name: string) => {
   // Each key has its own hourly allowance, so their number needs a limit too
-  if ((await prisma.apiToken.count({ where: { userId } })) >= MAX_KEYS) {
-    throw new LimitError(`You have ${MAX_KEYS} keys, which is the most. Revoke one first.`)
+  const count = await prisma.apiToken.count({ where: { userId } })
+  if (count >= MAX_KEYS) {
+    throw new LimitError(`The most is ${MAX_KEYS} keys, and you have ${count}.`)
   }
   const token = PREFIX + randomBytes(32).toString('base64url')
   const apiToken = await prisma.apiToken.create({

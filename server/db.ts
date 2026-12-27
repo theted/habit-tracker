@@ -26,8 +26,9 @@ export const MAX_KEYS = 20
 export class LimitError extends Error {}
 
 const assertRoomForHabit = async (userId: number) => {
-  if ((await prisma.habit.count({ where: { userId } })) >= MAX_HABITS) {
-    throw new LimitError(`You have ${MAX_HABITS} habits, which is the most. Delete one first.`)
+  const count = await prisma.habit.count({ where: { userId } })
+  if (count >= MAX_HABITS) {
+    throw new LimitError(`The most is ${MAX_HABITS} habits, and you have ${count}.`)
   }
 }
 
