@@ -46,7 +46,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@tsconfig/node24": "^24.0.5",
     "@types/express": "^5.0.6",
-    "@types/jsdom": "^21.1.7",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^24.19.2",
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-vue": "^6.0.10",
@@ -73,5 +73,11 @@
     "prisma": true,
     "@prisma/engines": true,
     "esbuild": true
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.26.0",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
   }
 }
