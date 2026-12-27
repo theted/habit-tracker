@@ -194,6 +194,61 @@ dialog.sheet[open]::backdrop {
   }
 }
 
+/* On a card tinted with its habit's colour, grey text needs to be a step stronger */
+.card-done {
+  --muted: oklch(44% 0.014 286);
+}
+.dark .card-done {
+  --muted: oklch(78% 0.012 286);
+}
+
+/* The + key sits on a darker edge and goes down onto it when pressed */
+.tap-key {
+  --edge: color-mix(in oklch, var(--habit) 100%, black 32%);
+  box-shadow: 0 5px 0 var(--edge);
+  transform: translateY(-2px);
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease,
+    filter 150ms ease;
+}
+.tap-key:hover {
+  filter: brightness(1.08);
+}
+.tap-key:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--edge);
+}
+.tap-ring {
+  animation: tap-ring 500ms var(--ease-spring) forwards;
+}
+@keyframes tap-ring {
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+.tap-float {
+  animation: tap-float 700ms var(--ease-spring) forwards;
+}
+@keyframes tap-float {
+  to {
+    opacity: 0;
+    transform: translateY(-2.25rem);
+  }
+}
+
+/* The tally stroke a tap adds; pathLength="1" makes the dash the whole stroke */
+.tally-draw {
+  stroke-dasharray: 1;
+  animation: tally-draw 420ms ease-out;
+}
+@keyframes tally-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 /* Lists enter one item after another; --i is set per item */
 .list-enter-active {
   transition-delay: calc(var(--i, 0) * 45ms);

@@ -2,6 +2,10 @@ import { useHabitsStore } from '../stores/habits'
 import { useToastStore } from '../stores/toasts'
 import type { Habit } from '../types'
 
+// One "logged" toast at a time, whichever card it came from: tapping quickly would otherwise stack
+// them over the buttons
+let logged: number | undefined
+
 // Logging and un-logging entries, each with a toast that can undo it
 export const useTracking = () => {
   const store = useHabitsStore()
@@ -10,7 +14,8 @@ export const useTracking = () => {
   const track = async (habit: Habit, date?: Date) => {
     try {
       const saved = await store.track(habit.id, date)
-      toasts.show(`${habit.emoji} ${habit.title} logged`, {
+      if (logged !== undefined) toasts.dismiss(logged)
+      logged = toasts.show(`${habit.emoji} ${habit.title} logged`, {
         action: { label: 'Undo', run: () => store.untrack(habit.id, saved.id) }
       })
     } catch (err) {

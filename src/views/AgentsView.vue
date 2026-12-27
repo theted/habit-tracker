@@ -235,9 +235,7 @@ const card = 'rounded-3xl border border-line bg-surface p-5 shadow-card sm:p-6'
       v-else-if="!store.moments.length"
       class="grid justify-items-center gap-4 rounded-3xl border border-dashed border-line px-6 py-16 text-center"
     >
-      <span
-        class="grid size-16 place-items-center rounded-2xl bg-linear-to-br from-violet-500/15 to-fuchsia-500/15 text-violet-500"
-      >
+      <span class="grid size-16 place-items-center rounded-2xl bg-surface-2 text-fg">
         <Bot class="size-8" aria-hidden="true" />
       </span>
       <div>

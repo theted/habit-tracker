@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus, RotateCw, Sprout } from '@lucide/vue'
+import { ArrowRight, Plus, RotateCw, Sprout } from '@lucide/vue'
 import { format } from 'date-fns'
 import { computed, onMounted, ref } from 'vue'
 import HabitCard from '../components/HabitCard.vue'
@@ -7,7 +7,9 @@ import HabitFormDialog from '../components/HabitFormDialog.vue'
 import TypicalDay from '../components/TypicalDay.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
+import { reviewDefault, yearsWithEntries } from '../lib/year'
 import { useHabitsStore } from '../stores/habits'
 import { useSessionStore } from '../stores/session'
 import { useToastStore } from '../stores/toasts'
@@ -39,48 +41,70 @@ const greeting = computed(() => {
 
 const today = computed(() => {
   const key = dayKey(now.value)
-  const counts = store.habits.map(
-    (habit) => habit.tracks.filter((track) => dayKey(new Date(track.date)) === key).length
-  )
+  const habits = store.habits.map((habit) => ({
+    habit,
+    count: habit.tracks.filter((track) => dayKey(new Date(track.date)) === key).length
+  }))
   return {
-    done: counts.filter(Boolean).length,
-    entries: counts.reduce((sum, count) => sum + count, 0)
+    habits,
+    done: habits.filter((entry) => entry.count).length,
+    entries: habits.reduce((sum, entry) => sum + entry.count, 0)
   }
 })
-const progress = computed(() =>
-  store.habits.length ? (today.value.done / store.habits.length) * 100 : 0
-)
+
+const headline = computed(() => {
+  const { done, habits } = today.value
+  if (!habits.length) return 'Today'
+  if (!done) return 'Nothing yet today'
+  if (done < habits.length) return `${done} of ${habits.length} done today`
+  return habits.length === 1 ? 'Done for today' : `All ${habits.length} done today`
+})
+
+// The year in review is worth pointing at around the turn of the year
+const review = computed(() => {
+  const month = now.value.getMonth()
+  if (month !== 11 && month !== 0) return undefined
+  const year = reviewDefault(store.habits, now.value)
+  return yearsWithEntries(store.habits).includes(year) ? year : undefined
+})
 </script>
 
 <template>
   <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-sm font-medium text-muted">{{ format(now, 'EEEE d MMMM') }}</p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{{ greeting }}</h1>
-        <p v-if="store.habits.length" class="mt-2 text-muted">
-          {{ today.done }} of {{ store.habits.length }} habits checked off today ·
-          {{ today.entries === 1 ? '1 entry' : `${today.entries} entries` }}
+        <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
+        <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-5xl">{{ headline }}</h1>
+        <p v-if="store.habits.length" class="mt-1 text-muted">
+          {{ today.entries === 1 ? '1 entry' : `${today.entries} entries` }} so far
         </p>
       </div>
-      <AppButton v-if="store.habits.length" variant="primary" @click="creating = true">
+      <AppButton v-if="store.habits.length" @click="creating = true">
         <Plus aria-hidden="true" /> New habit
       </AppButton>
     </div>
 
+    <!-- One mark per habit: filled once it's done -->
     <div
       v-if="store.habits.length"
-      class="mt-6 h-1.5 overflow-hidden rounded-full bg-surface-2"
+      class="mt-5 flex flex-wrap gap-2"
       role="progressbar"
       :aria-valuenow="today.done"
       aria-valuemin="0"
       :aria-valuemax="store.habits.length"
       aria-label="Habits checked off today"
     >
-      <div
-        class="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-500 transition-[width] duration-700 ease-spring"
-        :style="{ width: `${progress}%` }"
-      />
+      <span
+        v-for="entry in today.habits"
+        :key="entry.habit.id"
+        class="grid size-10 place-items-center rounded-full border-2 text-lg transition-colors duration-500"
+        :class="entry.count ? 'border-habit bg-habit/25' : 'border-dashed border-muted/40'"
+        :style="habitStyle(entry.habit.color)"
+        :title="`${entry.habit.title}: ${entry.count ? 'done' : 'not yet'}`"
+        aria-hidden="true"
+      >
+        <span :class="!entry.count && 'opacity-45 grayscale'">{{ entry.habit.emoji }}</span>
+      </span>
     </div>
 
     <div
@@ -103,9 +127,7 @@ const progress = computed(() =>
       v-else-if="!store.habits.length"
       class="mt-10 grid justify-items-center gap-4 rounded-3xl border border-dashed border-line px-6 py-16 text-center"
     >
-      <span
-        class="grid size-16 place-items-center rounded-2xl bg-linear-to-br from-violet-500/15 to-fuchsia-500/15 text-violet-500"
-      >
+      <span class="grid size-16 place-items-center rounded-2xl bg-surface-2 text-fg">
         <Sprout class="size-8" aria-hidden="true" />
       </span>
       <div>
@@ -131,6 +153,18 @@ const progress = computed(() =>
     </TransitionGroup>
 
     <TypicalDay v-if="store.habits.length" class="mt-8" :habits="store.habits" :now />
+
+    <RouterLink
+      v-if="review"
+      :to="{ name: 'year' }"
+      class="mt-8 flex items-center justify-between gap-4 rounded-3xl bg-fg px-6 py-5 text-bg transition hover:bg-fg/85"
+    >
+      <span>
+        <span class="block text-xl font-bold tracking-tight">Your {{ review }} in review</span>
+        <span class="text-sm opacity-80">Every day of it, your records and what goes together</span>
+      </span>
+      <ArrowRight class="size-6 shrink-0" aria-hidden="true" />
+    </RouterLink>
 
     <HabitFormDialog v-model:open="creating" />
   </div>

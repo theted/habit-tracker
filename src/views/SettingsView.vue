@@ -46,7 +46,7 @@ const card = 'rounded-3xl border border-line bg-surface p-6 shadow-card'
 
     <section :class="card" class="flex flex-wrap items-center gap-4">
       <span
-        class="grid size-12 place-items-center rounded-full bg-linear-to-br from-violet-500 to-fuchsia-500 text-lg font-semibold text-white uppercase"
+        class="grid size-12 place-items-center rounded-full bg-fg text-lg font-semibold text-bg uppercase"
         aria-hidden="true"
       >
         {{ session.user?.username.charAt(0) }}
