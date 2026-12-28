@@ -27,7 +27,7 @@ const onEnter = () => {
 <template>
   <button
     type="button"
-    class="sr-only rounded-xl bg-fg px-4 py-2 font-medium text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
+    class="sr-only rounded-xl bg-fg font-medium text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2"
     @click="focusPage"
   >
     Skip to content
