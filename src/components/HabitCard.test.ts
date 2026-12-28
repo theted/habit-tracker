@@ -93,6 +93,18 @@ describe('HabitCard', () => {
     expect(wrapper.findAll('[data-stroke]')).toHaveLength(5)
   })
 
+  it('goes on counting over a day off, and says how many of how many', async () => {
+    // Every day of the two weeks before today but one
+    const tracks = Array.from({ length: 14 }, (_, i) => ({
+      id: i,
+      date: new Date(Date.UTC(2026, 8, 29 + i, 20)).toISOString()
+    })).filter((track) => track.id !== 9)
+    const { wrapper } = await mountWithApp(HabitCard, { habit: makeHabit({ tracks }) })
+
+    expect(wrapper.text()).toContain('13 of 14 days')
+    expect(wrapper.text()).not.toContain('in a row')
+  })
+
   it('counts a streak on into entries that were not in the list', async () => {
     const day = (ago: number) => ({
       id: 1000 - ago,

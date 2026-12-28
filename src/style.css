@@ -251,6 +251,17 @@ dialog.sheet[open]::backdrop {
   }
 }
 
+/* The thread of days (HabitThread.vue) is pulled in from the left, a row at a time */
+.thread-row {
+  animation: thread-in 700ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+@keyframes thread-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 /* Lists enter one item after another; --i is set per item */
 .list-enter-active {
   transition-delay: calc(var(--i, 0) * 45ms);

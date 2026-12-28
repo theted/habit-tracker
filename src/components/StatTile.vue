@@ -25,7 +25,13 @@ const {
     </p>
     <p class="mt-2 text-2xl font-semibold tracking-tight">
       <AnimatedNumber :value :decimals />
-      <span v-if="unit" class="ml-1 text-sm font-medium text-muted">{{ unit }}</span>
+      <!-- "of 145 days" is long for a narrow tile -->
+      <span
+        v-if="unit"
+        class="ml-1 font-medium text-muted"
+        :class="unit.length > 6 ? 'text-xs tracking-normal' : 'text-sm'"
+        >{{ unit }}</span
+      >
     </p>
   </div>
 </template>

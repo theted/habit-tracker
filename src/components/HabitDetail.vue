@@ -25,6 +25,7 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import HabitFormDialog from './HabitFormDialog.vue'
 import HabitPatterns from './HabitPatterns.vue'
 import HabitRhythm from './HabitRhythm.vue'
+import HabitThread from './HabitThread.vue'
 import HabitTiming from './HabitTiming.vue'
 import HeatmapGrid from './HeatmapGrid.vue'
 import LogPastEntry from './LogPastEntry.vue'
@@ -38,13 +39,14 @@ const { habit } = defineProps<{ habit: Habit }>()
 const store = useHabitsStore()
 const toasts = useToastStore()
 const router = useRouter()
-const { summary, dates, days, now } = useHabitStats(() => habit)
+const { summary, dates, days, now, began, unit, stretch } = useHabitStats(() => habit)
 const { track } = useTracking()
 
-const since = computed(() => {
-  const first = habit.tracks[0]
-  const created = new Date(habit.createdAt)
-  return first && new Date(first.date) < created ? new Date(first.date) : created
+// "13 days", or "26 of 28 days" when it went on over a day off
+const streak = computed(() => {
+  const { done, span } = stretch.value ?? { done: 0, span: 0 }
+  const word = span === 1 ? unit.value : `${unit.value}s`
+  return { value: done, unit: done === span ? word : `of ${span} ${word}` }
 })
 
 const editing = ref(false)
@@ -109,7 +111,7 @@ const deleteMessage = computed(() => {
               {{ habit.title }}
             </h1>
             <p v-if="habit.description" class="mt-1 text-muted">{{ habit.description }}</p>
-            <p class="mt-1 text-sm text-muted">Since {{ format(since, 'd MMMM yyyy') }}</p>
+            <p class="mt-1 text-sm text-muted">Since {{ format(began, 'd MMMM yyyy') }}</p>
           </div>
         </div>
         <div class="flex items-center justify-end gap-1">
@@ -138,12 +140,7 @@ const deleteMessage = computed(() => {
 
     <section aria-label="Statistics" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       <StatTile label="Today" :value="summary.today" :icon="CalendarDays" />
-      <StatTile
-        label="Streak"
-        :value="summary.currentStreak"
-        :unit="summary.currentStreak === 1 ? 'day' : 'days'"
-        :icon="Flame"
-      />
+      <StatTile label="Streak" :value="streak.value" :unit="streak.unit" :icon="Flame" />
       <StatTile
         label="Best streak"
         :value="summary.bestStreak"
@@ -155,6 +152,8 @@ const deleteMessage = computed(() => {
       <StatTile label="All time" :value="summary.total" :icon="Sigma" />
     </section>
 
+    <HabitThread :days :began :now :unit />
+
     <section class="rounded-3xl border border-line bg-surface p-5 shadow-card sm:p-6">
       <header class="mb-4">
         <h2 class="font-semibold">The past year</h2>
@@ -164,7 +163,7 @@ const deleteMessage = computed(() => {
     </section>
 
     <HabitPatterns :dates :days :now />
-    <WeeklyTrend :dates :began="since" :now />
+    <WeeklyTrend :dates :began :now />
     <HabitTiming :dates :now />
     <HabitRhythm :dates :now />
 

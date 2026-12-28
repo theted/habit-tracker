@@ -1,3 +1,4 @@
+import { format } from 'date-fns'
 import { useHabitsStore } from '../stores/habits'
 import { useToastStore } from '../stores/toasts'
 import type { Habit } from '../types'
@@ -15,7 +16,8 @@ export const useTracking = () => {
     try {
       const saved = await store.track(habit.id, date)
       if (logged !== undefined) toasts.dismiss(logged)
-      logged = toasts.show(`${habit.emoji} ${habit.title} logged`, {
+      const when = date ? ` for ${format(date, 'EEEE, HH:mm')}` : ''
+      logged = toasts.show(`${habit.emoji} ${habit.title} logged${when}`, {
         action: { label: 'Undo', run: () => store.untrack(habit.id, saved.id) }
       })
     } catch (err) {

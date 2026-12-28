@@ -2,11 +2,13 @@
 import { ArrowRight, Plus, RotateCw, Sprout } from '@lucide/vue'
 import { format } from 'date-fns'
 import { computed, onMounted, ref } from 'vue'
+import CatchUp from '../components/CatchUp.vue'
 import HabitCard from '../components/HabitCard.vue'
 import HabitFormDialog from '../components/HabitFormDialog.vue'
 import TypicalDay from '../components/TypicalDay.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageFocus } from '../composables/usePageFocus'
 import { usePageTitle } from '../composables/usePageTitle'
 import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
@@ -20,6 +22,7 @@ const store = useHabitsStore()
 const session = useSessionStore()
 const toasts = useToastStore()
 const creating = ref(false)
+const { focusPage } = usePageFocus()
 usePageTitle(undefined)
 
 const load = () => store.load().catch((err) => toasts.error(err, "Couldn't load your habits"))
@@ -113,6 +116,15 @@ const review = computed(() => {
         <span :class="!entry.count && 'opacity-45 grayscale'">{{ entry.habit.emoji }}</span>
       </span>
     </div>
+
+    <CatchUp
+      v-if="session.user"
+      class="mt-8"
+      :habits="store.habits"
+      :now
+      :user-id="session.user.id"
+      @done="focusPage"
+    />
 
     <div
       v-if="store.status === 'idle' || store.status === 'loading'"
