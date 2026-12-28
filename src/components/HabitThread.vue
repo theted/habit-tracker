@@ -45,7 +45,8 @@ const insight = computed(() => {
   if (!off) return `Not one ${unit} off ${period.value}`
   const back = unit === 'day' ? 'back the next day' : 'back the week after'
   if (breaks < FEW) {
-    const each = breaks > 1 && single === breaks ? `, ${back} each time` : ''
+    // Not when the last one is yesterday's: whether that's a single one remains to be seen
+    const each = off > 1 && off === single ? `, ${back} each time` : ''
     return `${units(off)} off out of ${total} ${period.value}${each}`
   }
   const times = `${single} of ${breaks} times ${period.value}`

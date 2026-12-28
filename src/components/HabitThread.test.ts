@@ -48,6 +48,10 @@ describe('HabitThread', () => {
     expect(mountThread('xxxx.xxx.xx').get('[data-insight]').text()).toBe(
       '2 days off out of 11 since 18 December, back the next day each time'
     )
+    // Yesterday was off, and today is still open
+    expect(mountThread('xxxx.xxx.xx..').get('[data-insight]').text()).toBe(
+      '3 days off out of 12 since 16 December'
+    )
     expect(mountThread('xxxxxxxx.').get('[data-insight]').text()).toBe(
       'Not one day off since 20 December'
     )
