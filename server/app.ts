@@ -405,7 +405,8 @@ export const createApp = (options: AppOptions = {}) => {
     app.use(express.static(distDir, { index: false }))
     app.get('/{*splat}', (_req, res) => {
       res.set('Cache-Control', 'no-cache')
-      res.sendFile(path.join(distDir, 'index.html'))
+      // Relative to a root: given the whole path, Express refuses any with a dot-directory in it
+      res.sendFile('index.html', { root: distDir })
     })
   }
 

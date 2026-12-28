@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -813,6 +815,32 @@ describe('moments', () => {
     expect(res.headers['content-type']).toBe('text/markdown; charset=utf-8')
     expect(res.text).toMatch(/^---\nname: report-moments\n/)
     expect((await request(app).get('/skills/nope.md')).status).toBe(404)
+  })
+})
+
+describe('the pages', () => {
+  // A checkout under ~/.config, say, or a hidden folder of worktrees
+  it('are served from a folder with a dot-directory in its path', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'habits-'))
+    const distDir = path.join(root, '.hidden', 'dist')
+    mkdirSync(path.join(distDir, 'assets'), { recursive: true })
+    writeFileSync(path.join(distDir, 'index.html'), '<title>Habits</title>')
+    writeFileSync(path.join(distDir, 'assets', 'app.js'), 'export {}')
+    writeFileSync(path.join(distDir, '.secret'), 'no')
+    const client = browser(createApp({ ...relaxed, distDir }))
+
+    const pages = [await client.get('/'), await client.get('/habits/1')]
+    const asset = await client.get('/assets/app.js')
+    const hidden = await client.get('/.secret')
+
+    for (const res of pages) {
+      expect([res.status, res.text]).toEqual([200, '<title>Habits</title>'])
+      expect(res.headers['cache-control']).toBe('no-cache')
+    }
+    expect(asset.status).toBe(200)
+    // Hidden files inside the build still aren't served
+    expect(hidden.text).not.toBe('no')
+    rmSync(root, { recursive: true })
   })
 })
 
