@@ -22,6 +22,7 @@ const percent = (share: number) => `${Math.round(share * 100)}%`
       <li
         v-for="pair in together.pairs"
         :key="`${pair.given.id}-${pair.other.id}`"
+        class="min-w-0"
         :style="habitStyle(pair.other.color)"
         data-pair
       >

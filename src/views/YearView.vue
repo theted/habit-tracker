@@ -184,7 +184,7 @@ const records = computed(() => {
             class="grid gap-x-6 py-4 sm:grid-cols-[10rem_1fr]"
           >
             <dt class="text-muted">{{ record.term }}</dt>
-            <dd>
+            <dd class="min-w-0">
               <span class="block text-xl font-semibold tracking-tight">{{ record.value }}</span>
               <span class="text-sm text-muted">{{ record.detail }}</span>
             </dd>

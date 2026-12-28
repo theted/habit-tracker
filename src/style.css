@@ -64,6 +64,8 @@
   }
 
   body {
+    /* A habit's name can be one long word, and turns up in the middle of sentences */
+    overflow-wrap: break-word;
     min-height: 100dvh;
   }
 
