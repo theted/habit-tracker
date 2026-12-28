@@ -25,6 +25,9 @@ export const MAX_KEYS = 20
 // The account is full of something; the message says what to do about it
 export class LimitError extends Error {}
 
+// Another of the user's habits has that name
+export class NameTakenError extends Error {}
+
 const assertRoomForHabit = async (userId: number) => {
   const count = await prisma.habit.count({ where: { userId } })
   if (count >= MAX_HABITS) {
@@ -40,6 +43,8 @@ export const isNotFound = (err: unknown) =>
 // P2002: a unique constraint, which for users means the username is taken
 export const isTaken = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+
+export const isNameTaken = (err: unknown) => err instanceof NameTakenError || isTaken(err)
 
 // Users
 
@@ -78,22 +83,69 @@ const habitSelect = {
 
 const trackSelect = { id: true, habitId: true, date: true } satisfies Prisma.TrackSelect
 
+// Habit names are unique per user, whatever their case. That's compared here rather than in SQLite,
+// whose lower() leaves everything but A to Z alone: Övning and övning would be two names. NFC, so
+// it doesn't matter either whether an Ö came as one character or as an O and its dots.
+const nameKey = (title: string) => title.normalize('NFC').toLowerCase()
+
+const habitNameSelect = { id: true, title: true, emoji: true } satisfies Prisma.HabitSelect
+
+// Databases from before that check may hold two habits whose names differ only by case. The one
+// spelled exactly as asked comes first, then the oldest.
+const findHabitByTitle = async (userId: number, title: string) => {
+  const habits = await prisma.habit.findMany({
+    where: { userId },
+    select: habitNameSelect,
+    orderBy: { id: 'asc' }
+  })
+  const key = nameKey(title)
+  return (
+    habits.find((habit) => habit.title === title) ??
+    habits.find((habit) => nameKey(habit.title) === key)
+  )
+}
+
+// Looking for a name and then writing it are two steps, and two requests at once (a hook firing
+// twice) must not both find it free: one user's changes to their habits take turns
+const turns = new Map<number, Promise<unknown>>()
+
+const inTurn = <T>(userId: number, task: () => Promise<T>): Promise<T> => {
+  const turn = (turns.get(userId) ?? Promise.resolve()).catch(() => {}).then(task)
+  turns.set(userId, turn)
+  const done = () => {
+    if (turns.get(userId) === turn) turns.delete(userId)
+  }
+  turn.then(done, done)
+  return turn
+}
+
 export const listHabits = (userId: number) =>
   prisma.habit.findMany({ where: { userId }, select: habitSelect, orderBy: { id: 'asc' } })
 
 export const getHabit = (userId: number, id: number) =>
   prisma.habit.findFirst({ where: { id, userId }, select: habitSelect })
 
-export const createHabit = async (userId: number, input: HabitCreate) => {
-  await assertRoomForHabit(userId)
-  return prisma.habit.create({
-    data: { ...input, user: { connect: { id: userId } } },
-    select: habitSelect
+export const createHabit = (userId: number, input: HabitCreate) =>
+  inTurn(userId, async () => {
+    if (await findHabitByTitle(userId, input.title)) throw new NameTakenError()
+    await assertRoomForHabit(userId)
+    return prisma.habit.create({
+      data: { ...input, user: { connect: { id: userId } } },
+      select: habitSelect
+    })
   })
-}
 
 export const updateHabit = (userId: number, id: number, input: HabitUpdate) =>
-  prisma.habit.update({ where: { id, userId }, data: input, select: habitSelect })
+  inTurn(userId, async () => {
+    // Only a new name can clash. Habits that already share one stay editable, the form sends the
+    // name along with every edit.
+    if (input.title !== undefined) {
+      const current = await prisma.habit.findFirst({ where: { id, userId } })
+      const renamed = current && nameKey(current.title) !== nameKey(input.title)
+      if (renamed && (await findHabitByTitle(userId, input.title))) throw new NameTakenError()
+    }
+    return prisma.habit.update({ where: { id, userId }, data: input, select: habitSelect })
+  })
 
 // Its entries go with it (onDelete: Cascade)
 export const deleteHabit = (userId: number, id: number) =>
@@ -108,10 +160,11 @@ export const addTrack = async (userId: number, habitId: number, date?: Date) => 
   return prisma.track.create({ data: { habitId, ...(date && { date }) }, select: trackSelect })
 }
 
-// Habit names are unique per user, ignoring case. This is an expression index, which Prisma's
-// schema can't express, and it is made here rather than by a migration: a migration would fail
-// (and keep the container from starting) on a database that already holds duplicates. Those are
-// listed in the log and left alone for the owner to merge, and the index waits until they're gone.
+// The second lock on habit names, behind the check in createHabit and updateHabit: a unique index,
+// which covers A to Z only (all that SQLite's lower() knows). It's an expression index, which
+// Prisma's schema can't express, and it is made here rather than by a migration: a migration would
+// fail (and keep the container from starting) on a database that already holds duplicates. Those
+// are listed in the log and left alone for the owner to merge, and the index waits until then.
 export const ensureHabitTitleIndex = async () => {
   const duplicates = await prisma.$queryRaw<
     { userId: number; title: string; ids: string }[]
@@ -131,27 +184,9 @@ export const ensureHabitTitleIndex = async () => {
 }
 
 // For scripts and hooks, which know a habit by its name (POST /api/track): logs an entry for the
-// habit called that, ignoring case, and creates the habit first if there's none. Two calls at once
-// (a hook firing twice) must not both create it: calls for one user take turns, which covers a
-// database that still has duplicates, and the unique index, when present, covers anything else.
-const creating = new Map<number, Promise<unknown>>()
-
-const findHabitByTitle = async (userId: number, title: string) => {
-  const select = { id: true, title: true, emoji: true } satisfies Prisma.HabitSelect
-  const habits = await prisma.habit.findMany({ where: { userId }, select, orderBy: { id: 'asc' } })
-  return { select, habit: habits.find((h) => h.title.toLowerCase() === title.toLowerCase()) }
-}
-
+// habit called that, ignoring case, and creates the habit first if there's none
 export const trackByName = async (userId: number, input: TrackByName) => {
-  const previous = creating.get(userId) ?? Promise.resolve()
-  const turn = previous.catch(() => {}).then(() => getOrCreateHabit(userId, input))
-  creating.set(userId, turn)
-  turn
-    .catch(() => {})
-    .finally(() => {
-      if (creating.get(userId) === turn) creating.delete(userId)
-    })
-  const { habit, created } = await turn
+  const { habit, created } = await inTurn(userId, () => getOrCreateHabit(userId, input))
   const track = await prisma.track.create({
     data: { habitId: habit.id, ...(input.date && { date: input.date }) },
     select: trackSelect
@@ -160,16 +195,19 @@ export const trackByName = async (userId: number, input: TrackByName) => {
 }
 
 const getOrCreateHabit = async (userId: number, { habit: title, emoji, color }: TrackByName) => {
-  const { select, habit: existing } = await findHabitByTitle(userId, title)
+  const existing = await findHabitByTitle(userId, title)
   if (existing) return { habit: existing, created: false }
   await assertRoomForHabit(userId)
   try {
-    const habit = await prisma.habit.create({ data: { userId, title, emoji, color }, select })
+    const habit = await prisma.habit.create({
+      data: { userId, title, emoji, color },
+      select: habitNameSelect
+    })
     return { habit, created: true }
   } catch (err) {
     // Another process won the race; use its habit
     if (!isTaken(err)) throw err
-    const { habit } = await findHabitByTitle(userId, title)
+    const habit = await findHabitByTitle(userId, title)
     if (!habit) throw err
     return { habit, created: false }
   }

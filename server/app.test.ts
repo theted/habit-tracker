@@ -695,11 +695,74 @@ describe('tracking with a key', () => {
       expect((await bob.post('/api/habits', { title: 'Run' })).status).toBe(201)
     })
 
+    // SQLite's lower(), which the index uses, only knows A to Z
+    it('ignores case in every alphabet, and how an accent is encoded', async () => {
+      const client = await signUp()
+      const { token } = await keyFor(client)
+      const { id } = (await client.post('/api/habits', { title: 'Övning' })).body
+      const other = (await client.post('/api/habits', { title: 'Πρωί' })).body
+
+      const answers = [
+        await client.post('/api/habits', { title: 'övning' }),
+        // Ö as O and a separate diaeresis, the way macOS writes it
+        await client.post('/api/habits', { title: 'O\u0308VNING' }),
+        await client.patch(`/api/habits/${other.id}`, { title: 'ÖVNING' })
+      ]
+
+      expect(answers.map((res) => res.status)).toEqual([409, 409, 409])
+      expect(answers[2]!.body.issues[0].path).toBe('title')
+      expect((await track(token, { habit: 'o\u0308vning' })).body.habit.id).toBe(id)
+      // Its own name in another case is no clash
+      const renamed = await client.patch(`/api/habits/${id}`, { title: 'övning' })
+      expect([renamed.status, renamed.body.title]).toEqual([200, 'övning'])
+    })
+
+    it('makes one habit when parallel requests name it in different cases', async () => {
+      const client = await signUp()
+
+      const answers = await Promise.all(
+        ['Övning', 'övning', 'ÖVNING'].map((title) => client.post('/api/habits', { title }))
+      )
+
+      expect(answers.map((res) => res.status).sort()).toEqual([201, 409, 409])
+    })
+
+    it('keeps habits that already share a name, and everything in them', async () => {
+      const client = await signUp()
+      const { token } = await keyFor(client)
+      const make = (title: string) =>
+        prisma.habit.create({
+          data: { title, userId: client.user.id, tracks: { create: [{}, {}] } }
+        })
+      const [upper, lower] = [await make('Övning'), await make('övning')]
+
+      // An edit that leaves the name alone, as the form sends it
+      const edits = await Promise.all(
+        [upper, lower].map(({ id, title }) =>
+          client.patch(`/api/habits/${id}`, { title, emoji: '🎻' })
+        )
+      )
+      // A script that spells a name exactly gets that habit, not the older one
+      const logged = [
+        await track(token, { habit: 'övning' }),
+        await track(token, { habit: 'Övning' })
+      ]
+
+      expect(edits.map((res) => res.status)).toEqual([200, 200])
+      expect(logged.map((res) => res.body.habit.id)).toEqual([lower.id, upper.id])
+      const habits = (await client.get('/api/habits')).body as { title: string; tracks: [] }[]
+      expect(habits.map(({ title, tracks }) => [title, tracks.length])).toEqual([
+        ['Övning', 3],
+        ['övning', 3]
+      ])
+    })
+
     it('leaves existing duplicates alone and waits to enforce the index', async () => {
       await dropIndex()
-      const client = await signUp()
-      await client.post('/api/habits', { title: 'Run' })
-      await client.post('/api/habits', { title: 'run' })
+      const { user } = await signUp()
+      await prisma.habit.createMany({
+        data: ['Run', 'run'].map((title) => ({ title, userId: user.id }))
+      })
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
       expect(await ensureHabitTitleIndex()).toBe(false)

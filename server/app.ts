@@ -250,7 +250,7 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
     try {
       res.status(201).json(await db.createHabit(req.user!.id, habitCreate.parse(req.body)))
     } catch (err) {
-      if (!db.isTaken(err)) throw err
+      if (!db.isNameTaken(err)) throw err
       res.status(409).json(issue('title', MESSAGES.habitTaken))
     }
   })
@@ -261,7 +261,7 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
         await db.updateHabit(req.user!.id, id.parse(req.params.id), habitUpdate.parse(req.body))
       )
     } catch (err) {
-      if (!db.isTaken(err)) throw err
+      if (!db.isNameTaken(err)) throw err
       res.status(409).json(issue('title', MESSAGES.habitTaken))
     }
   })
