@@ -44,7 +44,9 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
         </Transition>
       </span>
       <div class="min-w-0 flex-1">
-        <h2 class="line-clamp-2 text-lg leading-tight font-semibold break-words">{{ habit.title }}</h2>
+        <h2 class="line-clamp-2 text-lg leading-tight font-semibold break-words">
+          {{ habit.title }}
+        </h2>
         <p class="mt-0.5 flex items-center gap-1 text-sm text-muted">
           <template v-if="summary.currentStreak > 1">
             <Flame class="size-3.5 text-orange-500" aria-hidden="true" />

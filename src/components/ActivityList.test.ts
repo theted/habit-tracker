@@ -69,7 +69,7 @@ describe('ActivityList', () => {
   it('moves the day labels on at midnight, on a page left open', async () => {
     vi.useFakeTimers({
       now: new Date('2026-10-13T23:59:30Z'),
-      toFake: ['Date', 'setInterval', 'clearInterval']
+      toFake: ['Date', 'setTimeout', 'clearTimeout']
     })
     const { wrapper } = await mountList()
     expect(wrapper.get('h3').text()).toBe('Today · 2')
