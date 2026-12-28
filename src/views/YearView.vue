@@ -13,6 +13,7 @@ import { useHistory } from '../composables/useHistory'
 import { useMinuteClock } from '../composables/useMinuteClock'
 import { countByDay } from '../lib/stats'
 import { dayOrder, minuteOfDay } from '../lib/timing'
+import { count, entries } from '../lib/words'
 import { reviewDefault, reviewYear, together, yearsWithEntries } from '../lib/year'
 import { listedSince, useHabitsStore } from '../stores/habits'
 import { useToastStore } from '../stores/toasts'
@@ -61,9 +62,6 @@ const days = computed(() =>
   countByDay(store.habits.flatMap((habit) => habit.tracks.map((track) => new Date(track.date))))
 )
 
-const count = (n: number, word: string, many = `${word}s`) =>
-  `${n.toLocaleString('en-GB')} ${n === 1 ? word : many}`
-
 const headline = computed(() => {
   const { activeDays, span, first, complete } = review.value
   if (!first) return ''
@@ -82,7 +80,7 @@ const records = computed(() => {
     list.push({
       term: 'Biggest day',
       value: format(busiestDay.date, 'EEEE d MMMM'),
-      detail: `${count(busiestDay.count, 'entry', 'entries')} in one day`
+      detail: `${entries(busiestDay.count)} in one day`
     })
   }
   if (longestStreak) {

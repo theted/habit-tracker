@@ -9,6 +9,7 @@ import AppButton from '../components/ui/AppButton.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
 import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
+import { entries } from '../lib/words'
 import { reviewDefault, yearsWithEntries } from '../lib/year'
 import { useHabitsStore } from '../stores/habits'
 import { useSessionStore } from '../stores/session'
@@ -76,7 +77,7 @@ const review = computed(() => {
         <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
         <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-5xl">{{ headline }}</h1>
         <p v-if="store.habits.length" class="mt-1 text-muted">
-          {{ today.entries === 1 ? '1 entry' : `${today.entries} entries` }} so far
+          {{ entries(today.entries) }} so far
         </p>
       </div>
       <AppButton v-if="store.habits.length" @click="creating = true">

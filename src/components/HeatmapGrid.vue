@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { entries } from '../lib/words'
 import { heatmap, type DayCounts, type HeatmapCell } from '../lib/stats'
 
 const { days, now, weeks = 53 } = defineProps<{ days: DayCounts; now: Date; weeks?: number }>()
@@ -24,9 +25,8 @@ const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', '']
 const hovered = ref<HeatmapCell>()
 const caption = computed(() => {
   const cell = hovered.value
-  if (!cell) return 'Hover over a day to see its entries'
-  const entries = cell.count === 1 ? '1 entry' : `${cell.count} entries`
-  return `${entries} on ${format(cell.date, 'EEEE d MMMM yyyy')}`
+  if (!cell) return 'Hover over or tap a day to see its entries'
+  return `${entries(cell.count)} on ${format(cell.date, 'EEEE d MMMM yyyy')}`
 })
 
 const activeDays = computed(() => columns.value.flat().filter((cell) => cell.count > 0).length)

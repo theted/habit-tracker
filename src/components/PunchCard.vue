@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { byWeekdayAndHour } from '../lib/timing'
+import { entries, hh, WEEKDAYS } from '../lib/words'
 
 // When in the week a habit happens: a dot per weekday and hour, bigger and stronger for more
 // entries. Like the heatmap, hovering (or tapping) a cell describes it in the caption.
 const { dates } = defineProps<{ dates: Date[] }>()
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
-const hh = (hour: number) => String(hour % 24).padStart(2, '0')
-const entries = (count: number) => (count === 1 ? '1 entry' : `${count} entries`)
 
 const grid = computed(() => byWeekdayAndHour(dates))
 const max = computed(() => Math.max(1, ...grid.value.flat()))

@@ -30,6 +30,7 @@ import {
   type MomentKind,
   type Period
 } from '../lib/moments'
+import { hh, WEEKDAYS } from '../lib/words'
 import { useMomentsStore } from '../stores/moments'
 import { useToastStore } from '../stores/toasts'
 
@@ -141,8 +142,6 @@ const patterns: { value: Pattern; label: string }[] = [
   { value: 'hour', label: 'Time of day' },
   { value: 'weekday', label: 'Weekday' }
 ]
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const hh = (hour: number) => String(hour % 24).padStart(2, '0')
 
 // What stands out: when you're most annoying, else when it's roughest, else when it's busiest
 const standout = (values: KindCounts[], describe: (index: number) => string) => {
