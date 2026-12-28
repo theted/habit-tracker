@@ -7,7 +7,14 @@ account.
 The home page is made to be read at a glance: today's taps as tally marks, and each habit's card
 takes on its colour once it's done.
 
-![A habit's page: Coffee, with its streak and totals, a heatmap of the past year and a bar chart of the last 30 days](docs/screenshot.png)
+![A habit's page: Read, with its streak and totals, its days off drawn as stitches in a thread, and a heatmap of the past year](docs/screenshot.png)
+
+A missed day doesn't throw a streak away. One day off is mended and two in a row start a new
+stretch, so a card says "26 of 28 days" where it used to start again from nothing. Habits for a few
+days a week go by weeks in the same way. A habit's page draws this as a thread, with what usually
+happens after a day off, once there have been enough of them to say so. The morning after, the home
+page asks about habits that usually have an entry on that weekday: a tap adds it at its usual time,
+or it was a day off and that's that. The rules are in [src/lib/thread.ts](src/lib/thread.ts).
 
 Each habit also gets its usual time of day (and whether that's drifting earlier or later), a punch
 card of weekdays against hours, every recent entry plotted by time, and its rhythm: the typical gap
@@ -15,7 +22,7 @@ between entries and the longest break. The home page lays out a typical day, wit
 Times of day wrap round midnight, so a habit done at 23:50 and 00:10 counts as one late-night
 habit. The maths is in [src/lib/timing.ts](src/lib/timing.ts).
 
-![The home page: a card per habit with today's count, its streak and the last two weeks, and a timeline of a typical day](docs/screenshot-home.png)
+![The home page: a question about a habit that wasn't logged yesterday, a card per habit with today's count, its streak and the last two weeks, and a timeline of a typical day](docs/screenshot-home.png)
 
 Week by week shows whether a habit is happening more or less than it used to. The year in review
 (`/year`, or `/year?y=2026`) adds the year up: a dot for every day, its records, each habit month by
@@ -83,6 +90,8 @@ npm run test:watch    # while working
 - `src/**/*.test.ts` covers the stats maths, the stores, the API client and the components.
 
 Tests run in UTC (`vitest.config.ts`), so date maths gives the same answers on every machine.
+`src/lib/zones.test.ts` goes through a whole year in nine time zones, among them two where
+the clocks change at midnight.
 
 ### Change the database schema
 
@@ -124,7 +133,9 @@ Username and password, with the choices that current guidance (OWASP, NIST SP 80
 - **Headers**: a strict Content-Security-Policy (no inline scripts), `X-Frame-Options`,
   `nosniff`, and HSTS over HTTPS. API answers are `no-store`.
 - **Limits**: an account holds at most 200 habits and 20 agent keys, and can add 600 habits and
-  entries per ten minutes.
+  entries per ten minutes. An answer from the API holds at most 10,000 entries.
+- **Names** of habits are unique ignoring case, in any alphabet. Habits from before that rule keep
+  their names, and nothing is merged.
 
 `SIGNUP=closed` turns off sign-up, leaving logins only.
 
@@ -221,8 +232,9 @@ session, and every request other than `GET` needs a same-site `Origin`.
 | `POST` | `/api/auth/logout` | → 204 |
 | `PATCH` | `/api/account` | `{ currentPassword, username?, newPassword? }` |
 | `DELETE` | `/api/account` | `{ password }`: the account and everything in it → 204 |
-| `GET` | `/api/habits` | every habit with its entries, oldest first |
+| `GET` | `/api/habits` | every habit with its latest entries, oldest first; `?since=` leaves out the ones before a date |
 | `GET` | `/api/habits/:id` | one habit |
+| `GET` | `/api/habits/:id/tracks` | `{ tracks, earlier }`: its entries, or with `?before=&beforeId=` the ones before an entry you have |
 | `POST` | `/api/habits` | `{ title, description?, emoji?, color? }` → 201 |
 | `PATCH` | `/api/habits/:id` | any of those fields |
 | `DELETE` | `/api/habits/:id` | the habit and its entries → 204 |
@@ -236,6 +248,10 @@ session, and every request other than `GET` needs a same-site `Origin`.
 | `DELETE` | `/api/tokens/:id` | revoke a key → 204 |
 
 Invalid input gets a 400 with `issues: [{ path, message }]`.
+
+A habit's `earlier` is null when all of its entries are there. Otherwise it's
+`{ count, first }`: how many came before them, and the date of the very first. The app asks for the
+last 400 days and gets the rest when a page needs it.
 
 ## Docker
 
