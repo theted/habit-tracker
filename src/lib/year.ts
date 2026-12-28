@@ -215,9 +215,11 @@ export const together = (habits: Habit[], year: number, now: Date, limit = 4): T
     days: countByDay(habitDates(habit))
   }))
 
-  // Formatted once, not once per pair
-  const keys: string[] = []
-  for (let day = from; day <= end; day = addDays(day, 1)) keys.push(dayKey(day))
+  // Formatted once, not once per pair. Counted from the first day rather than stepped to the last:
+  // where the clocks change at midnight, some days don't start at 00:00.
+  const keys = Array.from({ length: differenceInCalendarDays(end, from) + 1 }, (_, i) =>
+    dayKey(addDays(from, i))
+  )
 
   let compared = 0
   const found: Pairing[] = []
