@@ -176,7 +176,9 @@ dialog.sheet[open]::backdrop {
   ::after,
   ::backdrop {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
   }
 }
 

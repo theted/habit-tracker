@@ -149,7 +149,13 @@ const review = computed(() => {
       appear
       class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
-      <HabitCard v-for="(habit, i) in store.habits" :key="habit.id" :habit :style="{ '--i': i }" />
+      <!-- One after another, but the last of forty shouldn't take seconds -->
+      <HabitCard
+        v-for="(habit, i) in store.habits"
+        :key="habit.id"
+        :habit
+        :style="{ '--i': Math.min(i, 8) }"
+      />
     </TransitionGroup>
 
     <TypicalDay v-if="store.habits.length" class="mt-8" :habits="store.habits" :now />

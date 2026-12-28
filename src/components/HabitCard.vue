@@ -21,7 +21,7 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
 <template>
   <!-- Done and not yet done have to differ at a glance: the whole card takes the habit's colour -->
   <article
-    class="relative grid content-start gap-4 rounded-3xl border-2 p-4 transition-colors duration-500 sm:p-5"
+    class="relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 rounded-3xl border-2 p-4 transition-colors duration-500 sm:p-5"
     :class="summary.today ? 'card-done border-habit bg-habit/12' : 'border-line bg-surface'"
     :style="habitStyle(habit.color)"
   >
@@ -44,7 +44,7 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
         </Transition>
       </span>
       <div class="min-w-0 flex-1">
-        <h2 class="truncate text-lg leading-tight font-semibold">{{ habit.title }}</h2>
+        <h2 class="line-clamp-2 text-lg leading-tight font-semibold break-words">{{ habit.title }}</h2>
         <p class="mt-0.5 flex items-center gap-1 text-sm text-muted">
           <template v-if="summary.currentStreak > 1">
             <Flame class="size-3.5 text-orange-500" aria-hidden="true" />

@@ -54,7 +54,7 @@ type Mode = 'days' | 'hour' | 'weekday' | 'month'
 const mode = ref<Mode>('days')
 const modes: { value: Mode; label: string }[] = [
   { value: 'days', label: '30 days' },
-  { value: 'hour', label: 'Time of day' },
+  { value: 'hour', label: 'Hour' },
   { value: 'weekday', label: 'Weekday' },
   { value: 'month', label: 'Month' }
 ]

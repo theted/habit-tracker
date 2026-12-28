@@ -49,7 +49,7 @@ const move = (step: number) => {
       role="radio"
       :aria-checked="option.value === model"
       :tabindex="option.value === model ? 0 : -1"
-      class="relative rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition-colors"
+      class="relative rounded-lg px-2 py-1.5 font-medium sm:px-3 whitespace-nowrap transition-colors"
       :class="option.value === model ? 'text-fg' : 'text-muted hover:text-fg'"
       @click="model = option.value"
     >
