@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toasts'
 import type { Habit } from '../types'
 import AppButton from './ui/AppButton.vue'
 import BaseDialog from './ui/BaseDialog.vue'
+import { onRadioKeydown } from './ui/radio'
 import TextField from './ui/TextField.vue'
 
 // Creates a habit, or edits the one it is given
@@ -133,14 +134,22 @@ const submit = async () => {
 
       <fieldset>
         <legend class="text-sm font-medium">Icon</legend>
-        <div class="mt-2 grid grid-cols-9 gap-1" role="radiogroup" aria-label="Icon">
+        <!-- One stop for Tab, then the arrow keys. An icon that isn't in the list (a script can set
+             any) leaves the first one to start from. -->
+        <div
+          class="mt-2 grid grid-cols-9 gap-1"
+          role="radiogroup"
+          aria-label="Icon"
+          @keydown="onRadioKeydown"
+        >
           <button
-            v-for="emoji in EMOJIS"
+            v-for="(emoji, i) in EMOJIS"
             :key="emoji"
             type="button"
             role="radio"
             :aria-checked="form.emoji === emoji"
             :aria-label="emoji"
+            :tabindex="form.emoji === emoji || (!i && !EMOJIS.includes(form.emoji)) ? 0 : -1"
             class="grid aspect-square place-items-center rounded-lg text-xl transition hover:bg-surface-2"
             :class="form.emoji === emoji && 'bg-habit/15 ring-2 ring-habit'"
             @click="form.emoji = emoji"
@@ -152,7 +161,12 @@ const submit = async () => {
 
       <fieldset>
         <legend class="text-sm font-medium">Colour</legend>
-        <div class="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label="Colour">
+        <div
+          class="mt-2 flex flex-wrap gap-2.5"
+          role="radiogroup"
+          aria-label="Colour"
+          @keydown="onRadioKeydown"
+        >
           <button
             v-for="color in COLOR_NAMES"
             :key="color"
@@ -160,6 +174,7 @@ const submit = async () => {
             role="radio"
             :aria-checked="form.color === color"
             :aria-label="color"
+            :tabindex="form.color === color ? 0 : -1"
             class="size-8 rounded-full bg-habit transition duration-200 ease-spring hover:scale-110"
             :class="
               form.color === color &&

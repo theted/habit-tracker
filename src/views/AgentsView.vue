@@ -11,6 +11,7 @@ import AppButton from '../components/ui/AppButton.vue'
 import { buttonClass } from '../components/ui/button'
 import SegmentedControl from '../components/ui/SegmentedControl.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageTitle } from '../composables/usePageTitle'
 import {
   KINDS,
   MOMENT_KINDS,
@@ -34,6 +35,7 @@ import { hh, WEEKDAYS } from '../lib/words'
 import { useMomentsStore } from '../stores/moments'
 import { useToastStore } from '../stores/toasts'
 
+usePageTitle('Agents')
 const store = useMomentsStore()
 const toasts = useToastStore()
 const now = useMinuteClock()

@@ -6,6 +6,7 @@ import HabitDetail from '../components/HabitDetail.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import { buttonClass } from '../components/ui/button'
 import { useHistory } from '../composables/useHistory'
+import { usePageTitle } from '../composables/usePageTitle'
 import { useHabitsStore } from '../stores/habits'
 import { useToastStore } from '../stores/toasts'
 
@@ -20,6 +21,7 @@ onMounted(() => {
 })
 
 const habit = computed(() => store.byId(Number(id)))
+usePageTitle(() => habit.value?.title ?? (store.status === 'ready' ? 'Habit not found' : undefined))
 const history = useHistory(() => (habit.value ? [habit.value] : []))
 
 // Best streaks and totals need every entry, so the page waits for them; but once it's there it

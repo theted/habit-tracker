@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
+import { onRadioKeydown } from './radio'
 
 const model = defineModel<T>({ required: true })
 const { options, label } = defineProps<{
@@ -13,15 +14,6 @@ const index = computed(() =>
     options.findIndex((option) => option.value === model.value)
   )
 )
-
-const buttons = useTemplateRef<HTMLButtonElement[]>('buttons')
-
-// Arrow keys move the selection, as in any radio group
-const move = (step: number) => {
-  const next = (index.value + step + options.length) % options.length
-  model.value = options[next]!.value
-  buttons.value?.[next]?.focus()
-}
 </script>
 
 <template>
@@ -30,8 +22,7 @@ const move = (step: number) => {
     :aria-label="label"
     class="relative grid rounded-xl bg-surface-2 p-1 text-sm"
     :style="{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }"
-    @keydown.left.prevent="move(-1)"
-    @keydown.right.prevent="move(1)"
+    @keydown="onRadioKeydown"
   >
     <span
       aria-hidden="true"
@@ -44,7 +35,6 @@ const move = (step: number) => {
     <button
       v-for="option in options"
       :key="option.value"
-      ref="buttons"
       type="button"
       role="radio"
       :aria-checked="option.value === model"

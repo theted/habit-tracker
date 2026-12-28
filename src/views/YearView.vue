@@ -11,6 +11,7 @@ import MonthStrips from '../components/year/MonthStrips.vue'
 import YearField from '../components/year/YearField.vue'
 import { useHistory } from '../composables/useHistory'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageTitle } from '../composables/usePageTitle'
 import { countByDay } from '../lib/stats'
 import { dayOrder, minuteOfDay } from '../lib/timing'
 import { count, entries } from '../lib/words'
@@ -51,6 +52,7 @@ const year = computed({
   },
   set: (value) => router.replace({ query: { y: String(value) } })
 })
+usePageTitle(() => `Your ${year.value}`)
 const choice = computed({
   get: () => String(year.value),
   set: (value) => (year.value = Number(value))

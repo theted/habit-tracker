@@ -7,6 +7,7 @@ import HabitFormDialog from '../components/HabitFormDialog.vue'
 import TypicalDay from '../components/TypicalDay.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageTitle } from '../composables/usePageTitle'
 import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
 import { entries } from '../lib/words'
@@ -19,6 +20,7 @@ const store = useHabitsStore()
 const session = useSessionStore()
 const toasts = useToastStore()
 const creating = ref(false)
+usePageTitle(undefined)
 
 const load = () => store.load().catch((err) => toasts.error(err, "Couldn't load your habits"))
 onMounted(() => {
@@ -72,16 +74,19 @@ const review = computed(() => {
 
 <template>
   <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div class="flex items-end justify-between gap-4">
+      <div class="min-w-0">
         <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
         <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-5xl">{{ headline }}</h1>
-        <p v-if="store.habits.length" class="mt-1 text-muted">
-          {{ entries(today.entries) }} so far
-        </p>
+        <p v-if="today.entries" class="mt-1 text-muted">{{ entries(today.entries) }} so far</p>
       </div>
-      <AppButton v-if="store.habits.length" @click="creating = true">
-        <Plus aria-hidden="true" /> New habit
+      <!-- Just the plus on a phone, beside the headline rather than on a line of its own -->
+      <AppButton
+        v-if="store.habits.length"
+        class="shrink-0 max-sm:w-11 max-sm:px-0"
+        @click="creating = true"
+      >
+        <Plus aria-hidden="true" /> <span class="max-sm:sr-only">New habit</span>
       </AppButton>
     </div>
 
@@ -93,6 +98,7 @@ const review = computed(() => {
       :aria-valuenow="today.done"
       aria-valuemin="0"
       :aria-valuemax="store.habits.length"
+      :aria-valuetext="`${today.done} of ${store.habits.length}`"
       aria-label="Habits checked off today"
     >
       <span

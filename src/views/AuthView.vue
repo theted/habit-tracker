@@ -6,6 +6,7 @@ import BrandMark from '../components/BrandMark.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import PasswordField from '../components/ui/PasswordField.vue'
 import TextField from '../components/ui/TextField.vue'
+import { usePageTitle } from '../composables/usePageTitle'
 import { useSessionStore } from '../stores/session'
 
 const session = useSessionStore()
@@ -14,6 +15,7 @@ const route = useRoute()
 
 const mode = ref<'login' | 'register'>('login')
 const registering = computed(() => mode.value === 'register')
+usePageTitle(() => (registering.value ? 'Create an account' : 'Log in'))
 
 const form = reactive({ username: '', password: '' })
 const errors = reactive<{ username?: string; password?: string; form?: string }>({})
