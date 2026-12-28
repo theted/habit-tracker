@@ -29,9 +29,9 @@ describe('ActivityList', () => {
     const { wrapper } = await mountList()
 
     expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual([
-      'Today · 2',
-      'Yesterday · 1',
-      'Monday 5 October · 1'
+      'Today 2 entries',
+      'Yesterday',
+      'Monday 5 October'
     ])
     expect(wrapper.findAll('li').map((item) => item.text())).toEqual([
       '12:45',
@@ -72,11 +72,11 @@ describe('ActivityList', () => {
       toFake: ['Date', 'setTimeout', 'clearTimeout']
     })
     const { wrapper } = await mountList()
-    expect(wrapper.get('h3').text()).toBe('Today · 2')
+    expect(wrapper.get('h3').text()).toBe('Today 2 entries')
 
     await vi.advanceTimersByTimeAsync(61_000)
 
-    expect(wrapper.get('h3').text()).toBe('Yesterday · 2')
+    expect(wrapper.get('h3').text()).toBe('Yesterday 2 entries')
   })
 
   it('says when there is nothing yet', async () => {

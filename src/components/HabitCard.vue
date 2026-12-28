@@ -15,7 +15,8 @@ import TallyMarks from './TallyMarks.vue'
 import TrackButton from './TrackButton.vue'
 import AnimatedNumber from './ui/AnimatedNumber.vue'
 
-const { habit } = defineProps<{ habit: Habit }>()
+// Compact is a single row, for when there are many
+const { habit, compact = false } = defineProps<{ habit: Habit; compact?: boolean }>()
 
 const { summary, days, now, unit, stretch } = useHabitStats(() => habit)
 const { track } = useTracking()
@@ -52,8 +53,11 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
 <template>
   <!-- Done and not yet done have to differ at a glance: the whole card takes the habit's colour -->
   <article
-    class="relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 rounded-3xl border-2 p-4 transition-colors duration-500 sm:p-5"
-    :class="summary.today ? 'card-done border-habit bg-habit/12' : 'border-line bg-surface'"
+    class="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-3xl border-2 transition-colors duration-500"
+    :class="[
+      summary.today ? 'card-done border-habit bg-habit/12' : 'border-line bg-surface',
+      compact ? 'content-center px-4 py-3' : 'content-start p-4 sm:p-5'
+    ]"
     :style="habitStyle(habit.color)"
   >
     <RouterLink
@@ -87,6 +91,11 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
           <template v-else>{{ summary.total ? `${summary.total} in all` : 'Brand new' }}</template>
         </p>
       </div>
+      <!-- Once is what the tick says already -->
+      <p v-if="compact && summary.today" class="shrink-0" :class="summary.today === 1 && 'sr-only'">
+        <AnimatedNumber class="text-2xl font-extrabold tracking-tight" :value="summary.today" />
+        <span class="sr-only"> today</span>
+      </p>
       <TrackButton
         class="z-10"
         :color="habit.color"
@@ -95,7 +104,7 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
       />
     </div>
 
-    <div class="flex min-h-11 items-center justify-between gap-3">
+    <div v-if="!compact" class="flex min-h-11 items-center justify-between gap-3">
       <TallyMarks :count="summary.today" />
       <p class="text-sm whitespace-nowrap text-muted" :class="{ 'ml-auto': summary.today }">
         <span v-if="summary.today">
@@ -110,6 +119,7 @@ const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) =
     </div>
 
     <MiniBars
+      v-if="!compact"
       :values="fortnight"
       :label="`Entries over the last 14 days: ${fortnight.join(', ')}`"
     />

@@ -105,6 +105,15 @@ describe('HabitCard', () => {
     expect(wrapper.text()).not.toContain('in a row')
   })
 
+  it('fits on a row when there are many', async () => {
+    const habit = makeHabit({ tracks: [{ id: 1, date: new Date().toISOString() }] })
+    const { wrapper } = await mountWithApp(HabitCard, { habit, compact: true })
+
+    expect(wrapper.find('[role="img"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('1 today')
+    expect(wrapper.find('button').exists()).toBe(true)
+  })
+
   it('counts a streak on into entries that were not in the list', async () => {
     const day = (ago: number) => ({
       id: 1000 - ago,

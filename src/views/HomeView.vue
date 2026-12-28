@@ -22,6 +22,8 @@ const store = useHabitsStore()
 const session = useSessionStore()
 const toasts = useToastStore()
 const creating = ref(false)
+// From here on the cards are a row each, so that a day's worth of taps isn't a day's scrolling
+const MANY = 12
 const { focusPage } = usePageFocus()
 usePageTitle(undefined)
 
@@ -77,9 +79,9 @@ const review = computed(() => {
 
 <template>
   <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
     <div class="flex items-end justify-between gap-4">
       <div class="min-w-0">
-        <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
         <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-5xl">{{ headline }}</h1>
         <p v-if="today.entries" class="mt-1 text-muted">{{ entries(today.entries) }} so far</p>
       </div>
@@ -173,6 +175,7 @@ const review = computed(() => {
         v-for="(habit, i) in store.habits"
         :key="habit.id"
         :habit
+        :compact="store.habits.length > MANY"
         :style="{ '--i': Math.min(i, 8) }"
       />
     </TransitionGroup>

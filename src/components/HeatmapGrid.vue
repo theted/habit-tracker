@@ -47,7 +47,10 @@ onMounted(() => {
         :aria-label="`Entries per day over the past year: ${activeDays} active days`"
         @mouseleave="hovered = undefined"
       >
-        <div class="flex flex-col gap-[3px] pt-5 pr-1.5 text-[10px] leading-3 text-muted">
+        <!-- Stays put when the weeks scroll by -->
+        <div
+          class="sticky left-0 z-10 flex flex-col gap-[3px] bg-surface pt-5 pr-1.5 text-[10px] leading-3 text-muted"
+        >
           <span v-for="(weekday, i) in WEEKDAYS" :key="i" class="h-3">{{ weekday }}</span>
         </div>
         <div v-for="(column, w) in columns" :key="w" class="relative flex flex-col gap-[3px] pt-5">

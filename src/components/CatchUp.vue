@@ -28,6 +28,8 @@ const forgotten = computed(() =>
   answered.value === answer.value ? [] : maybeForgotten(habits, now)
 )
 const shown = computed(() => forgotten.value.slice(0, MOST))
+// One or two fit beside the question
+const beside = computed(() => shown.value.length < 3)
 const more = computed(() => forgotten.value.length - shown.value.length)
 
 const list = useTemplateRef<HTMLElement>('list')
@@ -58,14 +60,15 @@ const dayOff = () => {
   <section
     v-if="shown.length"
     ref="list"
-    class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 rounded-3xl sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8 border-2 border-dashed border-muted/40 p-4 sm:p-5"
+    class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 rounded-3xl border-2 border-dashed border-muted/40 p-4 sm:p-5"
+    :class="beside && 'sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8'"
     aria-labelledby="catch-up"
   >
     <div>
       <h2 id="catch-up" class="font-semibold">Forgot to tap on {{ format(yesterday, 'EEEE') }}?</h2>
       <p class="mt-0.5 text-sm text-muted">Tap what you did, and it's added at its usual time.</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+    <div class="flex flex-wrap items-center gap-2" :class="beside && 'sm:justify-end'">
       <button
         v-for="entry in shown"
         :key="entry.habit.id"
