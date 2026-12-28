@@ -17,6 +17,7 @@ export const makeHabit = (overrides: Partial<Habit> = {}): Habit => ({
   color: 'violet',
   createdAt: '2026-09-01T08:00:00.000Z',
   tracks: [],
+  earlier: null,
   ...overrides
 })
 

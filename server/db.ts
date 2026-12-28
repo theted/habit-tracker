@@ -66,22 +66,59 @@ export const deleteUser = (id: number) => prisma.user.delete({ where: { id } })
 
 // Habits and entries, always scoped to the user asking
 
-// What the API returns for a habit: its fields plus every entry, oldest first. Stats are computed
-// in the browser, where "today" means the viewer's day rather than the server's.
 const habitSelect = {
   id: true,
   title: true,
   description: true,
   emoji: true,
   color: true,
-  createdAt: true,
-  tracks: {
-    select: { id: true, date: true },
-    orderBy: { date: 'asc' }
-  }
+  createdAt: true
 } satisfies Prisma.HabitSelect
 
 const trackSelect = { id: true, habitId: true, date: true } satisfies Prisma.TrackSelect
+
+type HabitRow = Prisma.HabitGetPayload<{ select: typeof habitSelect }>
+type TrackRow = Prisma.TrackGetPayload<{ select: typeof trackSelect }>
+
+// What an answer left out of a habit's history, always its oldest part; null when nothing was
+export type Earlier = { count: number; first: Date } | null
+
+const forClient = ({ id, date }: TrackRow) => ({ id, date })
+
+// What the API returns for a habit: its fields and its entries, oldest first. Stats are computed in
+// the browser, where "today" means the viewer's day rather than the server's. An answer holds the
+// newest entries, up to `most` of them in all, and each habit says what it leaves out.
+const withEntries = async (
+  habits: HabitRow[],
+  where: Prisma.TrackWhereInput,
+  most: number,
+  since?: Date
+) => {
+  const [newest, totals] = await prisma.$transaction([
+    prisma.track.findMany({
+      where: { ...where, date: { gte: since } },
+      select: trackSelect,
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: most
+    }),
+    prisma.track.groupBy({
+      by: ['habitId'],
+      where,
+      _count: { _all: true },
+      _min: { date: true },
+      orderBy: { habitId: 'asc' }
+    })
+  ])
+  const sent = Map.groupBy(newest.reverse(), (track) => track.habitId)
+  const all = new Map(totals.map((total) => [total.habitId, total]))
+  return habits.map((habit) => {
+    const tracks = (sent.get(habit.id) ?? []).map(forClient)
+    const total = all.get(habit.id)
+    const count = (total?._count._all ?? 0) - tracks.length
+    const earlier: Earlier = count > 0 ? { count, first: total!._min.date! } : null
+    return { ...habit, tracks, earlier }
+  })
+}
 
 // Habit names are unique per user, whatever their case. That's compared here rather than in SQLite,
 // whose lower() leaves everything but A to Z alone: Övning and övning would be two names. NFC, so
@@ -119,23 +156,33 @@ const inTurn = <T>(userId: number, task: () => Promise<T>): Promise<T> => {
   return turn
 }
 
-export const listHabits = (userId: number) =>
-  prisma.habit.findMany({ where: { userId }, select: habitSelect, orderBy: { id: 'asc' } })
+export const listHabits = async (userId: number, most: number, since?: Date) => {
+  const habits = await prisma.habit.findMany({
+    where: { userId },
+    select: habitSelect,
+    orderBy: { id: 'asc' }
+  })
+  return withEntries(habits, { habit: { userId } }, most, since)
+}
 
-export const getHabit = (userId: number, id: number) =>
-  prisma.habit.findFirst({ where: { id, userId }, select: habitSelect })
+export const getHabit = async (userId: number, id: number, most: number) => {
+  const habit = await prisma.habit.findFirst({ where: { id, userId }, select: habitSelect })
+  if (!habit) return undefined
+  return (await withEntries([habit], { habitId: id }, most))[0]!
+}
 
 export const createHabit = (userId: number, input: HabitCreate) =>
   inTurn(userId, async () => {
     if (await findHabitByTitle(userId, input.title)) throw new NameTakenError()
     await assertRoomForHabit(userId)
-    return prisma.habit.create({
+    const habit = await prisma.habit.create({
       data: { ...input, user: { connect: { id: userId } } },
       select: habitSelect
     })
+    return { ...habit, tracks: [], earlier: null }
   })
 
-export const updateHabit = (userId: number, id: number, input: HabitUpdate) =>
+export const updateHabit = (userId: number, id: number, input: HabitUpdate, most: number) =>
   inTurn(userId, async () => {
     // Only a new name can clash. Habits that already share one stay editable, the form sends the
     // name along with every edit.
@@ -144,19 +191,53 @@ export const updateHabit = (userId: number, id: number, input: HabitUpdate) =>
       const renamed = current && nameKey(current.title) !== nameKey(input.title)
       if (renamed && (await findHabitByTitle(userId, input.title))) throw new NameTakenError()
     }
-    return prisma.habit.update({ where: { id, userId }, data: input, select: habitSelect })
+    const habit = await prisma.habit.update({
+      where: { id, userId },
+      data: input,
+      select: habitSelect
+    })
+    return (await withEntries([habit], { habitId: id }, most))[0]!
   })
 
 // Its entries go with it (onDelete: Cascade)
 export const deleteHabit = (userId: number, id: number) =>
   prisma.habit.delete({ where: { id, userId } })
 
+const assertOwnHabit = async (userId: number, id: number) => {
+  if (!(await prisma.habit.count({ where: { id, userId } }))) throw new NotFoundError()
+}
+
+// One habit's entries from before a moment (or its newest), up to `most` of them
+export const listTracks = async (
+  userId: number,
+  habitId: number,
+  most: number,
+  before?: Date,
+  beforeId?: number
+) => {
+  await assertOwnHabit(userId, habitId)
+  const where: Prisma.TrackWhereInput = {
+    habitId,
+    ...(before && {
+      OR: [{ date: { lt: before } }, ...(beforeId ? [{ date: before, id: { lt: beforeId } }] : [])]
+    })
+  }
+  const [newest, all] = await prisma.$transaction([
+    prisma.track.findMany({
+      where,
+      select: trackSelect,
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: most
+    }),
+    prisma.track.aggregate({ where, _count: true, _min: { date: true } })
+  ])
+  const count = all._count - newest.length
+  const earlier: Earlier = count > 0 ? { count, first: all._min.date! } : null
+  return { tracks: newest.reverse().map(forClient), earlier }
+}
+
 export const addTrack = async (userId: number, habitId: number, date?: Date) => {
-  const habit = await prisma.habit.findFirst({
-    where: { id: habitId, userId },
-    select: { id: true }
-  })
-  if (!habit) throw new NotFoundError()
+  await assertOwnHabit(userId, habitId)
   return prisma.track.create({ data: { habitId, ...(date && { date }) }, select: trackSelect })
 }
 

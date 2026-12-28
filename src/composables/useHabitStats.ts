@@ -1,6 +1,7 @@
 import { useMinuteClock } from './useMinuteClock'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { countByDay, summarize } from '../lib/stats'
+import { startOfHabit } from '../lib/year'
 import type { Habit } from '../types'
 
 export const useHabitStats = (habit: MaybeRefOrGetter<Habit>) => {
@@ -15,7 +16,7 @@ export const useHabitStats = (habit: MaybeRefOrGetter<Habit>) => {
   })
   const days = computed(() => countByDay(dates.value))
   const summary = computed(() =>
-    summarize(dates.value, new Date(toValue(habit).createdAt), now.value)
+    summarize(dates.value, startOfHabit(toValue(habit)), now.value, toValue(habit).earlier?.count)
   )
   return { now, dates, days, summary }
 }

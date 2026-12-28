@@ -547,6 +547,104 @@ describe('entries', () => {
   })
 })
 
+describe('a long history', () => {
+  // Small enough to run into with a handful of entries
+  const app = createApp({ ...relaxed, limits: { ...relaxed.limits, entriesPerAnswer: 4 } })
+  const day = (n: number) => `2026-01-0${n}T08:00:00.000Z`
+
+  const fill = async (userId: number, title: string, days: number[]) => {
+    const { id } = await prisma.habit.create({ data: { title, userId } })
+    // Not in order of date: entries can be backdated
+    for (const n of [...days].reverse()) {
+      await prisma.track.create({ data: { habitId: id, date: new Date(day(n)) } })
+    }
+    return id
+  }
+  const dates = (tracks: { date: string }[]) => tracks.map((track) => track.date)
+
+  it('sends everything when it fits, and says there is nothing earlier', async () => {
+    const client = await signUp(app)
+    await fill(client.user.id, 'Read', [1, 2, 3])
+
+    const [habit] = (await client.get('/api/habits')).body
+
+    expect(dates(habit.tracks)).toEqual([day(1), day(2), day(3)])
+    expect(habit.earlier).toBeNull()
+  })
+
+  it('sends the entries since a date, with how many came before and from when', async () => {
+    const client = await signUp(app)
+    await fill(client.user.id, 'Read', [1, 2, 3, 4])
+    await fill(client.user.id, 'Run', [1])
+    await fill(client.user.id, 'Swim', [])
+
+    const res = await client.get(`/api/habits?since=${day(3)}`)
+
+    expect(res.body.map((habit: { tracks: [] }) => dates(habit.tracks))).toEqual([
+      [day(3), day(4)],
+      [],
+      []
+    ])
+    expect(res.body.map((habit: { earlier: unknown }) => habit.earlier)).toEqual([
+      { count: 2, first: day(1) },
+      { count: 1, first: day(1) },
+      null
+    ])
+    expect((await client.get('/api/habits?since=soon')).status).toBe(400)
+  })
+
+  it('never sends more than the most, the newest first in line', async () => {
+    const client = await signUp(app)
+    const read = await fill(client.user.id, 'Read', [1, 2, 3, 4, 5, 6])
+    await fill(client.user.id, 'Run', [5])
+
+    const [habit, run] = (await client.get('/api/habits')).body
+    const one = (await client.get(`/api/habits/${read}`)).body
+    const edited = (await client.patch(`/api/habits/${read}`, { emoji: '📖' })).body
+
+    expect(dates(habit.tracks)).toEqual([day(4), day(5), day(6)])
+    expect(habit.earlier).toEqual({ count: 3, first: day(1) })
+    expect(dates(run.tracks)).toEqual([day(5)])
+    for (const alone of [one, edited]) {
+      expect(dates(alone.tracks)).toEqual([day(3), day(4), day(5), day(6)])
+      expect(alone.earlier).toEqual({ count: 2, first: day(1) })
+    }
+  })
+
+  it('hands out the rest a page at a time, each entry once', async () => {
+    const client = await signUp(app)
+    const id = await fill(client.user.id, 'Read', [1, 2, 3, 3, 3, 3, 3, 4, 5])
+    const everything = [1, 2, 3, 3, 3, 3, 3, 4, 5].map(day)
+
+    let page = (await client.get(`/api/habits/${id}`)).body
+    let tracks: { id: number; date: string }[] = page.tracks
+    while (page.earlier) {
+      const { id: oldest, date } = tracks[0]!
+      page = (await client.get(`/api/habits/${id}/tracks?before=${date}&beforeId=${oldest}`)).body
+      expect(page.tracks.length).toBeLessThanOrEqual(4)
+      tracks = [...page.tracks, ...tracks]
+    }
+
+    expect(dates(tracks)).toEqual(everything)
+    expect(new Set(tracks.map((track) => track.id)).size).toBe(9)
+  })
+
+  it("keeps someone else's history to themselves", async () => {
+    const alice = await signUp(app)
+    const bob = await signUp(app)
+    const id = await fill(alice.user.id, 'Read', [1])
+    await fill(bob.user.id, 'Read', [2])
+
+    expect((await bob.get(`/api/habits/${id}/tracks`)).status).toBe(404)
+    expect((await bob.get('/api/habits?since=2000-01-01T00:00:00Z')).body).toEqual([
+      expect.objectContaining({
+        tracks: [expect.objectContaining({ date: day(2) })],
+        earlier: null
+      })
+    ])
+  })
+})
+
 describe('agent keys', () => {
   it('creates a key and shows it once, storing only its hash', async () => {
     const client = await signUp()

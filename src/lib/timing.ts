@@ -209,7 +209,7 @@ export const rhythm = (dates: Date[]): Rhythm | undefined => {
   if (dates.length < 2) return undefined
   const sorted = [...dates].sort((a, b) => a.getTime() - b.getTime())
   const gaps = sorted.slice(1).map((date, i) => (date.getTime() - sorted[i]!.getTime()) / 60_000)
-  const longest = gaps.indexOf(Math.max(...gaps))
+  const longest = gaps.indexOf(gaps.reduce((most, gap) => Math.max(most, gap), 0))
   return {
     gaps,
     typical: quantile(

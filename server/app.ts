@@ -23,12 +23,14 @@ import {
   accountUpdate,
   credentials,
   habitCreate,
+  habitList,
   habitUpdate,
   id,
   registration,
   tokenCreate,
   trackByName,
-  trackCreate
+  trackCreate,
+  trackHistory
 } from './validation.js'
 
 type PublicUser = { id: number; username: string; createdAt: Date }
@@ -55,6 +57,8 @@ export interface AppOptions {
     reportsPerHour?: number
     tracksPerHour?: number
     writesPerTenMinutes?: number
+    // The most entries in one answer
+    entriesPerAnswer?: number
   }
 }
 
@@ -81,6 +85,9 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   const passwordChecks = new RateLimiter(limits.loginPerAccount ?? 10, 15 * MINUTE)
   // New habits and entries per account: far more than anyone taps, far less than a loop sends
   const writes = new RateLimiter(limits.writesPerTenMinutes ?? 600, 10 * MINUTE)
+
+  // A few years of a busy account. Whatever is left out is counted, and can be asked for.
+  const most = limits.entriesPerAnswer ?? 10_000
 
   const limitWrites = (req: Request, res: Response, next: NextFunction) => {
     const wait = writes.hit(String(req.user!.id))
@@ -237,11 +244,12 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   })
 
   router.get('/habits', async (req, res) => {
-    res.json(await db.listHabits(req.user!.id))
+    const { since } = habitList.parse(req.query)
+    res.json(await db.listHabits(req.user!.id, most, since))
   })
 
   router.get('/habits/:id', async (req, res) => {
-    const habit = await db.getHabit(req.user!.id, id.parse(req.params.id))
+    const habit = await db.getHabit(req.user!.id, id.parse(req.params.id), most)
     if (!habit) throw new db.NotFoundError()
     res.json(habit)
   })
@@ -258,7 +266,12 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   router.patch('/habits/:id', async (req, res) => {
     try {
       res.json(
-        await db.updateHabit(req.user!.id, id.parse(req.params.id), habitUpdate.parse(req.body))
+        await db.updateHabit(
+          req.user!.id,
+          id.parse(req.params.id),
+          habitUpdate.parse(req.body),
+          most
+        )
       )
     } catch (err) {
       if (!db.isNameTaken(err)) throw err
@@ -269,6 +282,13 @@ const api = ({ signupEnabled = true, limits = {} }: AppOptions) => {
   router.delete('/habits/:id', async (req, res) => {
     await db.deleteHabit(req.user!.id, id.parse(req.params.id))
     res.sendStatus(204)
+  })
+
+  // Entries from before the ones the caller already has
+  router.get('/habits/:id/tracks', async (req, res) => {
+    const { before, beforeId } = trackHistory.parse(req.query)
+    const habitId = id.parse(req.params.id)
+    res.json(await db.listTracks(req.user!.id, habitId, most, before, beforeId))
   })
 
   // Logs one entry: now, or at a given date for a check-in that was forgotten

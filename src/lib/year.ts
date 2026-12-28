@@ -17,15 +17,19 @@ const habitDates = (habit: Habit) => habit.tracks.map((track) => new Date(track.
 // The day a habit began: when it was created, or its first entry if that was backdated
 export const startOfHabit = (habit: Habit) => {
   const created = new Date(habit.createdAt)
-  const first = habit.tracks[0] && new Date(habit.tracks[0].date)
-  return startOfDay(first && first < created ? first : created)
+  const first = habit.earlier?.first ?? habit.tracks[0]?.date
+  return startOfDay(first && new Date(first) < created ? new Date(first) : created)
 }
 
-// Every year with an entry in it, newest first
-export const yearsWithEntries = (habits: Habit[]) =>
-  [...new Set(habits.flatMap((habit) => habitDates(habit).map((date) => date.getFullYear())))].sort(
-    (a, b) => b - a
-  )
+// Every year with an entry in it, newest first, as far as they have been loaded
+export const yearsWithEntries = (habits: Habit[]) => {
+  const years = new Set<number>()
+  for (const habit of habits) {
+    if (habit.earlier) years.add(new Date(habit.earlier.first).getFullYear())
+    for (const date of habitDates(habit)) years.add(date.getFullYear())
+  }
+  return [...years].sort((a, b) => b - a)
+}
 
 // The year to open on. In January the one just ended is the one to look back on.
 export const reviewDefault = (habits: Habit[], now: Date) => {

@@ -93,6 +93,22 @@ describe('HabitCard', () => {
     expect(wrapper.findAll('[data-stroke]')).toHaveLength(5)
   })
 
+  it('counts a streak on into entries that were not in the list', async () => {
+    const day = (ago: number) => ({
+      id: 1000 - ago,
+      date: new Date(Date.UTC(2026, 9, 13 - ago, 9)).toISOString()
+    })
+    const days = Array.from({ length: 5 }, (_, i) => day(4 - i))
+    mockFetch(() => json({ tracks: [day(6), day(5)], earlier: null }))
+    const habit = makeHabit({ tracks: days, earlier: { count: 2, first: day(6).date } })
+    const { wrapper } = await mountWithApp(HabitCard, { habit })
+    useHabitsStore().habits = [habit]
+    await wrapper.setProps({ habit: useHabitsStore().habits[0] })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('7 days in a row')
+  })
+
   it('says so when logging fails', async () => {
     const { wrapper } = await mountCard()
     mockFetch(() => json({ error: 'Internal Server Error' }, 500))

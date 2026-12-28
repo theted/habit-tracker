@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Check, Flame } from '@lucide/vue'
-import { computed } from 'vue'
+import { subDays } from 'date-fns'
+import { computed, watch } from 'vue'
 import { useHabitStats } from '../composables/useHabitStats'
 import { useTracking } from '../composables/useTracking'
 import { habitStyle } from '../lib/colors'
 import { lastDays } from '../lib/stats'
+import { useHabitsStore } from '../stores/habits'
 import type { Habit } from '../types'
 import MiniBars from './MiniBars.vue'
 import TallyMarks from './TallyMarks.vue'
@@ -15,6 +17,23 @@ const { habit } = defineProps<{ habit: Habit }>()
 
 const { summary, days, now } = useHabitStats(() => habit)
 const { track } = useTracking()
+
+// A streak as long as the list goes back may well go on before it
+const store = useHabitsStore()
+const cutOff = computed(() => {
+  const oldest = habit.tracks[0]
+  return (
+    habit.earlier &&
+    oldest &&
+    subDays(now.value, summary.value.currentStreak) <= new Date(oldest.date)
+  )
+})
+watch(
+  () => (cutOff.value ? habit : undefined),
+  (unfinished) => unfinished && store.loadHistory(unfinished.id).catch(() => {}),
+  { immediate: true }
+)
+
 const fortnight = computed(() => lastDays(days.value, 14, now.value).map((day) => day.count))
 </script>
 
