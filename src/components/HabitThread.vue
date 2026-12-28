@@ -105,8 +105,11 @@ const HEIGHT = 42
 const LINE = 27
 const PAD = 7
 const rows = computed(() => {
-  const length = unit === 'day' ? (wide.value ? 56 : 28) : wide.value ? 52 : 26
-  const most = unit === 'day' ? (wide.value ? 3 : 6) : wide.value ? 1 : 2
+  // A new habit gets the shorter rows on a wide screen too, or most of its row would be empty
+  const half = unit === 'day' ? 28 : 26
+  const long = wide.value && thread.value.marks.length > half
+  const length = long ? half * 2 : half
+  const most = unit === 'day' ? (long ? 3 : 6) : long ? 1 : 2
   // Weeks of days stand a little apart
   const apart = unit === 'day' ? (wide.value ? 5 : 3) : 0
   const step =
