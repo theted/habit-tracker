@@ -3,7 +3,6 @@
 import {
   addDays,
   differenceInCalendarDays,
-  format,
   getDay,
   getHours,
   getMonth,
@@ -16,7 +15,11 @@ import {
 
 export type DayCounts = Map<string, number>
 
-export const dayKey = (date: Date) => format(date, 'yyyy-MM-dd')
+const pad = (value: number) => String(value).padStart(2, '0')
+
+// 2026-12-28. By hand: every entry goes through here, and date-fns's format takes 25 times as long
+export const dayKey = (date: Date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 export const countByDay = (dates: Date[]): DayCounts => {
   const counts: DayCounts = new Map()
@@ -130,18 +133,20 @@ export interface Summary {
   dailyAverage: number
 }
 
-export const summarize = (dates: Date[], createdAt: Date, now: Date): Summary => {
+// `earlier` is how many entries there are besides these, from before them
+export const summarize = (dates: Date[], began: Date, now: Date, earlier = 0): Summary => {
   const days = countByDay(dates)
   const sum = (n: number) => lastDays(days, n, now).reduce((total, day) => total + day.count, 0)
-  const start = dates.length ? earliest([createdAt, ...dates]) : createdAt
+  const start = dates.length ? earliest([began, ...dates]) : began
+  const total = dates.length + earlier
   const daysTracked = Math.max(1, differenceInCalendarDays(now, start) + 1)
   return {
     today: days.get(dayKey(now)) ?? 0,
     last7: sum(7),
     last30: sum(30),
-    total: dates.length,
+    total,
     currentStreak: currentStreak(days, now),
     bestStreak: bestStreak(days),
-    dailyAverage: dates.length / daysTracked
+    dailyAverage: total / daysTracked
   }
 }

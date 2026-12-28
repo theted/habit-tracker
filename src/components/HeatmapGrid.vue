@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { entries } from '../lib/words'
 import { heatmap, type DayCounts, type HeatmapCell } from '../lib/stats'
 
 const { days, now, weeks = 53 } = defineProps<{ days: DayCounts; now: Date; weeks?: number }>()
@@ -24,9 +25,8 @@ const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', '']
 const hovered = ref<HeatmapCell>()
 const caption = computed(() => {
   const cell = hovered.value
-  if (!cell) return 'Hover over a day to see its entries'
-  const entries = cell.count === 1 ? '1 entry' : `${cell.count} entries`
-  return `${entries} on ${format(cell.date, 'EEEE d MMMM yyyy')}`
+  if (!cell) return 'Hover over or tap a day to see its entries'
+  return `${entries(cell.count)} on ${format(cell.date, 'EEEE d MMMM yyyy')}`
 })
 
 const activeDays = computed(() => columns.value.flat().filter((cell) => cell.count > 0).length)
@@ -47,7 +47,10 @@ onMounted(() => {
         :aria-label="`Entries per day over the past year: ${activeDays} active days`"
         @mouseleave="hovered = undefined"
       >
-        <div class="flex flex-col gap-[3px] pt-5 pr-1.5 text-[10px] leading-3 text-muted">
+        <!-- Stays put when the weeks scroll by -->
+        <div
+          class="sticky left-0 z-10 flex flex-col gap-[3px] bg-surface pt-5 pr-1.5 text-[10px] leading-3 text-muted"
+        >
           <span v-for="(weekday, i) in WEEKDAYS" :key="i" class="h-3">{{ weekday }}</span>
         </div>
         <div v-for="(column, w) in columns" :key="w" class="relative flex flex-col gap-[3px] pt-5">

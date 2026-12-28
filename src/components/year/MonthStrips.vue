@@ -24,7 +24,13 @@ const summary = ({ months, total, activeDays, bestStreak }: HabitYear) => {
 
 <template>
   <ul class="grid gap-x-10 gap-y-7 md:grid-cols-2">
-    <li v-for="row in habits" :key="row.habit.id" :style="habitStyle(row.habit.color)" data-habit>
+    <li
+      v-for="row in habits"
+      :key="row.habit.id"
+      class="min-w-0"
+      :style="habitStyle(row.habit.color)"
+      data-habit
+    >
       <h3 class="flex items-center gap-2 font-semibold">
         <span aria-hidden="true">{{ row.habit.emoji }}</span>
         <RouterLink

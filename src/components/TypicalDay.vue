@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
 import {
@@ -12,6 +12,7 @@ import {
   type UsualTime
 } from '../lib/timing'
 import type { Habit } from '../types'
+import AppButton from './ui/AppButton.vue'
 
 // A typical day: every habit with a usual time, in the order they come, each with the window that
 // two thirds of its entries fall in, and a line for now
@@ -50,6 +51,19 @@ const rows = computed(() => {
       Number(a.usual.anyTime) - Number(b.usual.anyTime) ||
       dayOrder(a.usual.minute) - dayOrder(b.usual.minute)
   )
+})
+
+// With many habits, the ones around now; the rest on request
+const MANY = 12
+const FEW = 8
+const all = ref(false)
+const shown = computed(() => {
+  if (all.value || rows.value.length <= MANY) return rows.value
+  const order = dayOrder(minuteOfDay(now))
+  const next = rows.value.findIndex(({ usual }) => usual.anyTime || dayOrder(usual.minute) > order)
+  const from = (next < 0 ? rows.value.length : next) - FEW / 2
+  const start = Math.max(0, Math.min(from, rows.value.length - FEW))
+  return rows.value.slice(start, start + FEW)
 })
 
 const nowAt = computed(() => percent(minuteOfDay(now)))
@@ -119,7 +133,7 @@ const TICKS = [0, 6, 12, 18, 24]
 
       <ul class="relative grid gap-1 pt-4 pb-6">
         <li
-          v-for="row in rows"
+          v-for="row in shown"
           :key="row.habit.id"
           class="grid h-9 grid-cols-[var(--label)_1fr_var(--time)] items-center gap-x-3"
           :style="habitStyle(row.habit.color)"
@@ -163,6 +177,11 @@ const TICKS = [0, 6, 12, 18, 24]
           </span>
         </li>
       </ul>
+    </div>
+    <div v-if="rows.length > MANY" class="mt-3 flex justify-center">
+      <AppButton size="sm" :aria-expanded="all" @click="all = !all">
+        {{ all ? 'Show the ones around now' : `Show all ${rows.length}` }}
+      </AppButton>
     </div>
   </section>
 </template>

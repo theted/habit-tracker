@@ -2,13 +2,17 @@
 import { ArrowRight, Plus, RotateCw, Sprout } from '@lucide/vue'
 import { format } from 'date-fns'
 import { computed, onMounted, ref } from 'vue'
+import CatchUp from '../components/CatchUp.vue'
 import HabitCard from '../components/HabitCard.vue'
 import HabitFormDialog from '../components/HabitFormDialog.vue'
 import TypicalDay from '../components/TypicalDay.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageFocus } from '../composables/usePageFocus'
+import { usePageTitle } from '../composables/usePageTitle'
 import { habitStyle } from '../lib/colors'
 import { dayKey } from '../lib/stats'
+import { entries } from '../lib/words'
 import { reviewDefault, yearsWithEntries } from '../lib/year'
 import { useHabitsStore } from '../stores/habits'
 import { useSessionStore } from '../stores/session'
@@ -18,6 +22,10 @@ const store = useHabitsStore()
 const session = useSessionStore()
 const toasts = useToastStore()
 const creating = ref(false)
+// From here on the cards are a row each, so that a day's worth of taps isn't a day's scrolling
+const MANY = 12
+const { focusPage } = usePageFocus()
+usePageTitle(undefined)
 
 const load = () => store.load().catch((err) => toasts.error(err, "Couldn't load your habits"))
 onMounted(() => {
@@ -71,16 +79,19 @@ const review = computed(() => {
 
 <template>
   <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
+    <p class="text-sm text-muted">{{ greeting }}. It's {{ format(now, 'EEEE d MMMM') }}.</p>
+    <div class="flex items-end justify-between gap-4">
+      <div class="min-w-0">
         <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-5xl">{{ headline }}</h1>
-        <p v-if="store.habits.length" class="mt-1 text-muted">
-          {{ today.entries === 1 ? '1 entry' : `${today.entries} entries` }} so far
-        </p>
+        <p v-if="today.entries" class="mt-1 text-muted">{{ entries(today.entries) }} so far</p>
       </div>
-      <AppButton v-if="store.habits.length" @click="creating = true">
-        <Plus aria-hidden="true" /> New habit
+      <!-- Just the plus on a phone, beside the headline rather than on a line of its own -->
+      <AppButton
+        v-if="store.habits.length"
+        class="shrink-0 max-sm:w-11 max-sm:px-0"
+        @click="creating = true"
+      >
+        <Plus aria-hidden="true" /> <span class="max-sm:sr-only">New habit</span>
       </AppButton>
     </div>
 
@@ -92,6 +103,7 @@ const review = computed(() => {
       :aria-valuenow="today.done"
       aria-valuemin="0"
       :aria-valuemax="store.habits.length"
+      :aria-valuetext="`${today.done} of ${store.habits.length}`"
       aria-label="Habits checked off today"
     >
       <span
@@ -106,6 +118,15 @@ const review = computed(() => {
         <span :class="!entry.count && 'opacity-45 grayscale'">{{ entry.habit.emoji }}</span>
       </span>
     </div>
+
+    <CatchUp
+      v-if="session.user"
+      class="mt-8"
+      :habits="store.habits"
+      :now
+      :user-id="session.user.id"
+      @done="focusPage"
+    />
 
     <div
       v-if="store.status === 'idle' || store.status === 'loading'"
@@ -149,7 +170,14 @@ const review = computed(() => {
       appear
       class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
-      <HabitCard v-for="(habit, i) in store.habits" :key="habit.id" :habit :style="{ '--i': i }" />
+      <!-- One after another, but the last of forty shouldn't take seconds -->
+      <HabitCard
+        v-for="(habit, i) in store.habits"
+        :key="habit.id"
+        :habit
+        :compact="store.habits.length > MANY"
+        :style="{ '--i': Math.min(i, 8) }"
+      />
     </TransitionGroup>
 
     <TypicalDay v-if="store.habits.length" class="mt-8" :habits="store.habits" :now />

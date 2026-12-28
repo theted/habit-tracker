@@ -93,6 +93,43 @@ describe('HabitCard', () => {
     expect(wrapper.findAll('[data-stroke]')).toHaveLength(5)
   })
 
+  it('goes on counting over a day off, and says how many of how many', async () => {
+    // Every day of the two weeks before today but one
+    const tracks = Array.from({ length: 14 }, (_, i) => ({
+      id: i,
+      date: new Date(Date.UTC(2026, 8, 29 + i, 20)).toISOString()
+    })).filter((track) => track.id !== 9)
+    const { wrapper } = await mountWithApp(HabitCard, { habit: makeHabit({ tracks }) })
+
+    expect(wrapper.text()).toContain('13 of 14 days')
+    expect(wrapper.text()).not.toContain('in a row')
+  })
+
+  it('fits on a row when there are many', async () => {
+    const habit = makeHabit({ tracks: [{ id: 1, date: new Date().toISOString() }] })
+    const { wrapper } = await mountWithApp(HabitCard, { habit, compact: true })
+
+    expect(wrapper.find('[role="img"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('1 today')
+    expect(wrapper.find('button').exists()).toBe(true)
+  })
+
+  it('counts a streak on into entries that were not in the list', async () => {
+    const day = (ago: number) => ({
+      id: 1000 - ago,
+      date: new Date(Date.UTC(2026, 9, 13 - ago, 9)).toISOString()
+    })
+    const days = Array.from({ length: 5 }, (_, i) => day(4 - i))
+    mockFetch(() => json({ tracks: [day(6), day(5)], earlier: null }))
+    const habit = makeHabit({ tracks: days, earlier: { count: 2, first: day(6).date } })
+    const { wrapper } = await mountWithApp(HabitCard, { habit })
+    useHabitsStore().habits = [habit]
+    await wrapper.setProps({ habit: useHabitsStore().habits[0] })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('7 days in a row')
+  })
+
   it('says so when logging fails', async () => {
     const { wrapper } = await mountCard()
     mockFetch(() => json({ error: 'Internal Server Error' }, 500))

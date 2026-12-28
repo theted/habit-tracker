@@ -9,11 +9,14 @@ import SegmentedControl from '../components/ui/SegmentedControl.vue'
 import HabitPairs from '../components/year/HabitPairs.vue'
 import MonthStrips from '../components/year/MonthStrips.vue'
 import YearField from '../components/year/YearField.vue'
+import { useHistory } from '../composables/useHistory'
 import { useMinuteClock } from '../composables/useMinuteClock'
+import { usePageTitle } from '../composables/usePageTitle'
 import { countByDay } from '../lib/stats'
 import { dayOrder, minuteOfDay } from '../lib/timing'
+import { count, entries } from '../lib/words'
 import { reviewDefault, reviewYear, together, yearsWithEntries } from '../lib/year'
-import { useHabitsStore } from '../stores/habits'
+import { listedSince, useHabitsStore } from '../stores/habits'
 import { useToastStore } from '../stores/toasts'
 
 // Under this many entries there's nothing to draw conclusions from
@@ -30,6 +33,16 @@ onMounted(() => {
   if (store.status === 'idle') load()
 })
 
+// Which years there are takes the whole history. This year is in the list already, so only an
+// older one has to wait for it.
+const history = useHistory(() => store.habits)
+const waiting = computed(() => {
+  if (store.status === 'idle' || store.status === 'loading') return true
+  if (!history.missing.value || history.failed.value) return false
+  const asked = Number(route.query.y) || year.value
+  return new Date(asked, 0, 1) < listedSince(now.value)
+})
+
 const years = computed(() => yearsWithEntries(store.habits))
 // ?y=2025 picks a year with entries; anything else gets the default
 const year = computed({
@@ -39,6 +52,7 @@ const year = computed({
   },
   set: (value) => router.replace({ query: { y: String(value) } })
 })
+usePageTitle(() => `Your ${year.value}`)
 const choice = computed({
   get: () => String(year.value),
   set: (value) => (year.value = Number(value))
@@ -49,9 +63,6 @@ const pairs = computed(() => together(store.habits, year.value, now.value))
 const days = computed(() =>
   countByDay(store.habits.flatMap((habit) => habit.tracks.map((track) => new Date(track.date))))
 )
-
-const count = (n: number, word: string, many = `${word}s`) =>
-  `${n.toLocaleString('en-GB')} ${n === 1 ? word : many}`
 
 const headline = computed(() => {
   const { activeDays, span, first, complete } = review.value
@@ -71,7 +82,7 @@ const records = computed(() => {
     list.push({
       term: 'Biggest day',
       value: format(busiestDay.date, 'EEEE d MMMM'),
-      detail: `${count(busiestDay.count, 'entry', 'entries')} in one day`
+      detail: `${entries(busiestDay.count)} in one day`
     })
   }
   if (longestStreak) {
@@ -128,11 +139,7 @@ const records = computed(() => {
       />
     </div>
 
-    <div
-      v-if="store.status === 'idle' || store.status === 'loading'"
-      class="mt-8 h-96 animate-pulse rounded-3xl bg-surface-2"
-      aria-busy="true"
-    />
+    <div v-if="waiting" class="mt-8 h-96 animate-pulse rounded-3xl bg-surface-2" aria-busy="true" />
 
     <div v-else-if="store.status === 'error' && !store.habits.length" class="mt-10 grid gap-4">
       <p class="text-muted">Your habits couldn't be loaded.</p>
@@ -147,6 +154,12 @@ const records = computed(() => {
     </div>
 
     <template v-else>
+      <div v-if="history.failed.value" class="mt-6 flex flex-wrap items-center gap-3" role="alert">
+        <p class="text-sm text-muted">Older entries couldn't be loaded.</p>
+        <AppButton size="sm" @click="history.load">
+          <RotateCw aria-hidden="true" /> Try again
+        </AppButton>
+      </div>
       <section class="mt-8" aria-labelledby="taps">
         <h2 id="taps" class="leading-none">
           <span class="block text-7xl font-extrabold tracking-tighter tabular-nums sm:text-9xl">
@@ -171,7 +184,7 @@ const records = computed(() => {
             class="grid gap-x-6 py-4 sm:grid-cols-[10rem_1fr]"
           >
             <dt class="text-muted">{{ record.term }}</dt>
-            <dd>
+            <dd class="min-w-0">
               <span class="block text-xl font-semibold tracking-tight">{{ record.value }}</span>
               <span class="text-sm text-muted">{{ record.detail }}</span>
             </dd>

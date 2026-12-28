@@ -17,15 +17,19 @@ const habitDates = (habit: Habit) => habit.tracks.map((track) => new Date(track.
 // The day a habit began: when it was created, or its first entry if that was backdated
 export const startOfHabit = (habit: Habit) => {
   const created = new Date(habit.createdAt)
-  const first = habit.tracks[0] && new Date(habit.tracks[0].date)
-  return startOfDay(first && first < created ? first : created)
+  const first = habit.earlier?.first ?? habit.tracks[0]?.date
+  return startOfDay(first && new Date(first) < created ? new Date(first) : created)
 }
 
-// Every year with an entry in it, newest first
-export const yearsWithEntries = (habits: Habit[]) =>
-  [...new Set(habits.flatMap((habit) => habitDates(habit).map((date) => date.getFullYear())))].sort(
-    (a, b) => b - a
-  )
+// Every year with an entry in it, newest first, as far as they have been loaded
+export const yearsWithEntries = (habits: Habit[]) => {
+  const years = new Set<number>()
+  for (const habit of habits) {
+    if (habit.earlier) years.add(new Date(habit.earlier.first).getFullYear())
+    for (const date of habitDates(habit)) years.add(date.getFullYear())
+  }
+  return [...years].sort((a, b) => b - a)
+}
 
 // The year to open on. In January the one just ended is the one to look back on.
 export const reviewDefault = (habits: Habit[], now: Date) => {
@@ -215,9 +219,11 @@ export const together = (habits: Habit[], year: number, now: Date, limit = 4): T
     days: countByDay(habitDates(habit))
   }))
 
-  // Formatted once, not once per pair
-  const keys: string[] = []
-  for (let day = from; day <= end; day = addDays(day, 1)) keys.push(dayKey(day))
+  // Formatted once, not once per pair. Counted from the first day rather than stepped to the last:
+  // where the clocks change at midnight, some days don't start at 00:00.
+  const keys = Array.from({ length: differenceInCalendarDays(end, from) + 1 }, (_, i) =>
+    dayKey(addDays(from, i))
+  )
 
   let compared = 0
   const found: Pairing[] = []

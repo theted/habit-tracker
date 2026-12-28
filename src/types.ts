@@ -7,6 +7,12 @@ export interface Track {
   date: string
 }
 
+// Older entries that an answer left out: how many, and when the first of them was
+export interface Earlier {
+  count: number
+  first: string
+}
+
 export interface Habit {
   id: number
   title: string
@@ -14,8 +20,9 @@ export interface Habit {
   emoji: string
   color: HabitColor
   createdAt: string
-  // Oldest first
+  // Oldest first. The newest part of the history if there's an `earlier`, else all of it
   tracks: Track[]
+  earlier: Earlier | null
 }
 
 export interface HabitInput {

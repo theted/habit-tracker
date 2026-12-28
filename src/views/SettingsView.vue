@@ -9,10 +9,12 @@ import ChangeUsernameForm from '../components/account/ChangeUsernameForm.vue'
 import DeleteAccountDialog from '../components/account/DeleteAccountDialog.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import SegmentedControl from '../components/ui/SegmentedControl.vue'
+import { usePageTitle } from '../composables/usePageTitle'
 import { useTheme } from '../composables/useTheme'
 import { useHabitsStore } from '../stores/habits'
 import { useSessionStore } from '../stores/session'
 
+usePageTitle('Settings')
 const theme = useTheme()
 const session = useSessionStore()
 const habits = useHabitsStore()

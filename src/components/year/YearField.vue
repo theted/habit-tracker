@@ -2,6 +2,7 @@
 import { format, getDaysInMonth } from 'date-fns'
 import { computed, ref } from 'vue'
 import { dayKey, type DayCounts } from '../../lib/stats'
+import { entries } from '../../lib/words'
 
 // The whole year on one screen: a row per month, a dot per day, bigger for more entries. Days
 // that are still to come are left blank.
@@ -35,8 +36,7 @@ const hovered = ref<{ date: Date; count: number }>()
 const caption = computed(() => {
   const cell = hovered.value
   if (!cell) return 'A dot for every day, bigger for more entries. Tap one to read it'
-  const entries = cell.count === 1 ? '1 entry' : `${cell.count} entries`
-  return `${format(cell.date, 'EEEE d MMMM')}: ${entries}`
+  return `${format(cell.date, 'EEEE d MMMM')}: ${entries(cell.count)}`
 })
 </script>
 

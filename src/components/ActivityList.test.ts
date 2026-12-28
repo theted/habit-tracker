@@ -29,9 +29,9 @@ describe('ActivityList', () => {
     const { wrapper } = await mountList()
 
     expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual([
-      'Today · 2',
-      'Yesterday · 1',
-      'Monday 5 October · 1'
+      'Today 2 entries',
+      'Yesterday',
+      'Monday 5 October'
     ])
     expect(wrapper.findAll('li').map((item) => item.text())).toEqual([
       '12:45',
@@ -69,14 +69,14 @@ describe('ActivityList', () => {
   it('moves the day labels on at midnight, on a page left open', async () => {
     vi.useFakeTimers({
       now: new Date('2026-10-13T23:59:30Z'),
-      toFake: ['Date', 'setInterval', 'clearInterval']
+      toFake: ['Date', 'setTimeout', 'clearTimeout']
     })
     const { wrapper } = await mountList()
-    expect(wrapper.get('h3').text()).toBe('Today · 2')
+    expect(wrapper.get('h3').text()).toBe('Today 2 entries')
 
     await vi.advanceTimersByTimeAsync(61_000)
 
-    expect(wrapper.get('h3').text()).toBe('Yesterday · 2')
+    expect(wrapper.get('h3').text()).toBe('Yesterday 2 entries')
   })
 
   it('says when there is nothing yet', async () => {

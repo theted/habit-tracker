@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { json, makeHabit, mockFetch } from '../test/utils'
+import type { Habit } from '../types'
 import { useHabitsStore } from './habits'
 
 beforeEach(() => {
@@ -156,6 +157,79 @@ describe('useHabitsStore', () => {
     await refreshing
 
     expect(store.byId(habit.id)!.tracks.map((track) => track.id)).toEqual([7])
+  })
+
+  describe('with a history longer than the list', () => {
+    const at = (month: number) => `2024-0${month}-01T08:00:00.000Z`
+    const track = (month: number) => ({ id: month, date: at(month) })
+    const listed = () =>
+      makeHabit({ tracks: [track(5), track(6)], earlier: { count: 4, first: at(1) } })
+
+    // The list, and older entries two at a time
+    const server = (habit: Habit) =>
+      mockFetch((method, url) => {
+        if (method === 'POST') return json({ id: 9, habitId: habit.id, date: at(3) }, 201)
+        if (url.startsWith('/api/habits?')) return json([habit])
+        const before = Number(new URL(url, 'http://test').searchParams.get('beforeId'))
+        return json({
+          tracks: [track(before - 2), track(before - 1)],
+          earlier: before > 3 ? { count: before - 3, first: at(1) } : null
+        })
+      })
+    const ids = (habit: Habit) => habit.tracks.map((entry) => entry.id)
+
+    it('asks for the last year or so', async () => {
+      const fetch = server(listed())
+      await useHabitsStore().load()
+
+      const since = new URL(String(fetch.mock.calls[0]![0]), 'http://test').searchParams.get(
+        'since'
+      )
+      const days = (Date.now() - Date.parse(since!)) / 86_400_000
+      expect(days).toBeGreaterThanOrEqual(400)
+      expect(days).toBeLessThan(402)
+    })
+
+    it('fetches the rest in pieces, once for everyone who asks', async () => {
+      const habit = listed()
+      const fetch = server(habit)
+      const store = useHabitsStore()
+      await store.load()
+
+      await Promise.all([store.loadHistory(habit.id), store.loadHistory(habit.id)])
+
+      expect(ids(store.byId(habit.id)!)).toEqual([1, 2, 3, 4, 5, 6])
+      expect(store.byId(habit.id)!.earlier).toBeNull()
+      expect(fetch).toHaveBeenCalledTimes(3)
+    })
+
+    it('keeps it through a refresh, unless it changed elsewhere', async () => {
+      const habit = listed()
+      server(habit)
+      const store = useHabitsStore()
+      await store.load()
+      await store.loadHistory(habit.id)
+
+      server({ ...habit, tracks: [...habit.tracks, track(7)] })
+      await store.refresh()
+      expect(ids(store.byId(habit.id)!)).toEqual([1, 2, 3, 4, 5, 6, 7])
+
+      server({ ...habit, earlier: { count: 3, first: at(1) } })
+      await store.refresh()
+      expect(ids(store.byId(habit.id)!)).toEqual([5, 6])
+      expect(store.byId(habit.id)!.earlier).toEqual({ count: 3, first: at(1) })
+    })
+
+    it('fits an entry from that time in among the others', async () => {
+      const habit = listed()
+      server(habit)
+      const store = useHabitsStore()
+      await store.load()
+
+      await store.track(habit.id, new Date(at(3)))
+
+      expect(ids(store.byId(habit.id)!)).toEqual([1, 2, 3, 9, 4, 5, 6])
+    })
   })
 
   it("doesn't bring habits back after a logout", async () => {

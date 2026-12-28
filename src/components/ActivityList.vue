@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useMinuteClock } from '../composables/useMinuteClock'
 import { useTracking } from '../composables/useTracking'
 import { dayKey } from '../lib/stats'
+import { entries } from '../lib/words'
 import type { Habit, Track } from '../types'
 import AppButton from './ui/AppButton.vue'
 
@@ -43,23 +44,33 @@ const groups = computed(() => {
     <p v-if="!habit.tracks.length" class="py-6 text-center text-sm text-muted">
       No entries yet. Press + whenever you do it.
     </p>
-    <TransitionGroup v-else name="list" tag="div" class="grid gap-5">
-      <section v-for="group in groups" :key="group.key">
-        <h3 class="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+    <TransitionGroup v-else name="list" tag="div" class="grid divide-y divide-line">
+      <!-- A day a row: its name, then its times -->
+      <section
+        v-for="group in groups"
+        :key="group.key"
+        class="flex items-start justify-between gap-4 py-2 sm:grid sm:grid-cols-[14rem_1fr]"
+      >
+        <h3 class="py-1 text-sm font-medium">
           {{ group.label }}
-          <span class="font-normal normal-case">· {{ group.entries.length }}</span>
+          <span v-if="group.entries.length > 1" class="block text-xs font-normal text-muted">
+            {{ entries(group.entries.length) }}
+          </span>
         </h3>
-        <TransitionGroup name="list" tag="ul" class="grid gap-1">
+        <TransitionGroup
+          name="list"
+          tag="ul"
+          class="flex flex-wrap justify-end gap-1 sm:justify-start"
+        >
           <li
             v-for="entry in group.entries"
             :key="entry.id"
-            class="group flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-surface-2"
+            class="flex items-center rounded-lg bg-habit/12 pl-2.5"
           >
-            <span class="size-2 rounded-full bg-habit" aria-hidden="true" />
-            <span class="flex-1 text-sm tabular-nums">{{ entry.time }}</span>
+            <span class="text-sm tabular-nums">{{ entry.time }}</span>
             <button
               type="button"
-              class="grid size-7 place-items-center rounded-lg text-muted opacity-60 transition hover:bg-surface hover:text-rose-600 hover:opacity-100 focus-visible:opacity-100 disabled:invisible sm:opacity-0 sm:group-hover:opacity-100"
+              class="grid size-7 place-items-center rounded-lg text-muted transition hover:text-rose-600 disabled:invisible"
               :aria-label="`Remove the entry at ${entry.time}, ${group.label}`"
               :disabled="entry.id < 0"
               @click="untrack(habit, entry.id)"

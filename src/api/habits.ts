@@ -1,8 +1,15 @@
-import type { Habit, HabitInput, Track } from '../types'
+import type { Earlier, Habit, HabitInput, Track } from '../types'
 import { request } from './client'
 
 export const habitsApi = {
-  list: () => request<Habit[]>('GET', 'habits'),
+  // Every habit, with its entries from `since` on
+  list: (since: Date) => request<Habit[]>('GET', `habits?since=${since.toISOString()}`),
+  // A habit's entries from before `oldest`, or its newest; as many as fit in one answer
+  history: (habitId: number, oldest?: Track) =>
+    request<{ tracks: Track[]; earlier: Earlier | null }>(
+      'GET',
+      `habits/${habitId}/tracks${oldest ? `?before=${oldest.date}&beforeId=${oldest.id}` : ''}`
+    ),
   create: (input: HabitInput) => request<Habit>('POST', 'habits', input),
   update: (id: number, input: Partial<HabitInput>) =>
     request<Habit>('PATCH', `habits/${id}`, input),

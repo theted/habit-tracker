@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
 import { computed, ref } from 'vue'
+import { entries } from '../lib/words'
 import { trend, weekly } from '../lib/year'
 
 // Is it happening more or less than it used to? Entries per week, with a four-week average that
@@ -46,9 +47,8 @@ const active = ref<number>()
 const caption = computed(() => {
   const week = active.value === undefined ? undefined : weeks.value[active.value]
   if (!week) return 'Hover over or tap a week'
-  const count = week.count === 1 ? '1 entry' : `${week.count} entries`
   const average = week.average === undefined ? '' : `, four-week average ${figure(week.average)}`
-  return `Week of ${format(week.start, 'd MMM')}: ${count}${week.current ? ' so far' : average}`
+  return `Week of ${format(week.start, 'd MMM')}: ${entries(week.count)}${week.current ? ' so far' : average}`
 })
 </script>
 

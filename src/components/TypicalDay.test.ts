@@ -45,6 +45,24 @@ describe('TypicalDay', () => {
     expect(wrapper.findAll('[data-row]')[0]!.text()).toContain('done today')
   })
 
+  it('starts with the ones around now when there are many', async () => {
+    const wrapper = await mountDay(
+      Array.from({ length: 20 }, (_, i) =>
+        makeHabit({
+          title: `At ${i + 4}`,
+          tracks: at(`${String((i + 4) % 24).padStart(2, '0')}:30`)
+        })
+      )
+    )
+    const titles = () => wrapper.findAll('[data-row]').map((row) => row.get('a .truncate').text())
+
+    // It's 15:00: four before, four after
+    expect(titles()).toEqual([11, 12, 13, 14, 15, 16, 17, 18].map((hour) => `At ${hour}`))
+    await wrapper.get('button').trigger('click')
+    expect(titles()).toHaveLength(20)
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
+  })
+
   it('stays hidden until a habit has a usual time', async () => {
     const wrapper = await mountDay([makeHabit({ tracks: at('07:00').slice(0, 2) })])
 

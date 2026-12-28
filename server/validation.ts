@@ -45,10 +45,10 @@ export const habitUpdate = z
 // covers clocks that disagree a little.
 const CLOCK_SKEW_MS = 60_000
 
+const timestamp = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
+
 export const trackCreate = z.object({
-  date: z.iso
-    .datetime({ offset: true })
-    .transform((value) => new Date(value))
+  date: timestamp
     .refine((date) => date.getTime() <= Date.now() + CLOCK_SKEW_MS, 'Date is in the future')
     .refine((date) => date.getFullYear() >= 2000, 'Date is too far back')
     .optional()
@@ -63,6 +63,13 @@ export const trackByName = trackCreate.extend({
 })
 
 export const id = z.coerce.number().int().positive()
+
+// GET /api/habits: only the entries from this moment on
+export const habitList = z.object({ since: timestamp.optional() })
+
+// GET /api/habits/:id/tracks: the entries that came before the oldest one the caller has. The id
+// tells apart entries made at the same moment.
+export const trackHistory = z.object({ before: timestamp.optional(), beforeId: id.optional() })
 
 export type HabitCreate = z.infer<typeof habitCreate>
 export type HabitUpdate = z.infer<typeof habitUpdate>

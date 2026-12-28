@@ -64,6 +64,8 @@
   }
 
   body {
+    /* A habit's name can be one long word, and turns up in the middle of sentences */
+    overflow-wrap: break-word;
     min-height: 100dvh;
   }
 
@@ -176,7 +178,9 @@ dialog.sheet[open]::backdrop {
   ::after,
   ::backdrop {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
   }
 }
 
@@ -246,6 +250,17 @@ dialog.sheet[open]::backdrop {
 @keyframes tally-draw {
   from {
     stroke-dashoffset: 1;
+  }
+}
+
+/* The thread of days (HabitThread.vue) is pulled in from the left, a row at a time */
+.thread-row {
+  animation: thread-in 700ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+@keyframes thread-in {
+  from {
+    clip-path: inset(0 100% 0 0);
   }
 }
 

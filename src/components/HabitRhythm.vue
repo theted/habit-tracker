@@ -12,8 +12,8 @@ const { dates, now } = defineProps<{ dates: Date[]; now: Date }>()
 const result = computed(() => rhythm(dates))
 const histogram = computed(() => (result.value ? gapHistogram(result.value.gaps) : []))
 const since = computed(() => {
-  const last = Math.max(...dates.map((date) => date.getTime()))
-  return Number.isFinite(last) ? Math.max(0, (+now - last) / 60_000) : undefined
+  const last = dates.at(-1)
+  return last && Math.max(0, (+now - +last) / 60_000)
 })
 // The break going on now is the longest yet
 const record = computed(

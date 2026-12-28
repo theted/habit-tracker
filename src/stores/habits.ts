@@ -1,7 +1,13 @@
+import { startOfDay, subDays } from 'date-fns'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { habitsApi } from '../api/habits'
 import type { Habit, HabitInput, Track } from '../types'
+
+// How far back the list of habits goes: enough for the home page, the past year and, in January,
+// the year before. What came before that is fetched for the pages that add everything up.
+export const LISTED_DAYS = 400
+export const listedSince = (now: Date) => startOfDay(subDays(now, LISTED_DAYS))
 
 // Keeps tracks oldest first, which is the order the API returns them in
 const insertTrack = (habit: Habit, track: Track) => {
@@ -34,13 +40,48 @@ export const useHabitsStore = defineStore('habits', () => {
     }
   }
 
+  // A habit from a new list, with the older entries that were fetched before, if they're still all
+  // there is
+  const keepHistory = (fresh: Habit): Habit => {
+    const known = byId(fresh.id)
+    if (!known || !fresh.earlier) return fresh
+    const from = fresh.tracks[0]?.date
+    const older = from ? known.tracks.filter((track) => track.date < from) : known.tracks
+    const same = older.length === fresh.earlier.count && older[0]?.date === fresh.earlier.first
+    return same ? { ...fresh, tracks: [...older, ...fresh.tracks], earlier: null } : fresh
+  }
+
   // Fetches the list; false if it was overtaken and dropped
   const fetchList = async () => {
     const asked = version
-    const list = await habitsApi.list()
+    const list = await habitsApi.list(listedSince(new Date()))
     if (asked !== version || writing) return false
-    habits.value = list
+    habits.value = list.map(keepHistory)
     return true
+  }
+
+  // Fetches what a habit's `earlier` stands for, an answer at a time, oldest last
+  const fetchHistory = async (id: number) => {
+    const session = generation
+    for (let habit = byId(id); habit?.earlier; habit = byId(id)) {
+      const oldest = habit.tracks.find((track) => track.id > 0)
+      const page = await habitsApi.history(id, oldest)
+      if (session !== generation) return
+      const current = byId(id)
+      // A new list may have come in meanwhile: then go on from what that holds
+      if (!current || current.tracks.find((track) => track.id > 0)?.id !== oldest?.id) continue
+      const have = new Set(current.tracks.map((track) => track.id))
+      current.tracks = [...page.tracks.filter((track) => !have.has(track.id)), ...current.tracks]
+      current.earlier = page.tracks.length ? page.earlier : null
+    }
+  }
+
+  // The same request for everyone who asks while it's under way
+  const histories = new Map<number, Promise<void>>()
+  const loadHistory = (id: number) => {
+    const loading = histories.get(id) ?? fetchHistory(id).finally(() => histories.delete(id))
+    histories.set(id, loading)
+    return loading
   }
 
   const load = async () => {
@@ -78,10 +119,11 @@ export const useHabitsStore = defineStore('habits', () => {
 
   const update = (id: number, input: Partial<HabitInput>) =>
     write(async () => {
-      const updated = await habitsApi.update(id, input)
-      const index = habits.value.findIndex((habit) => habit.id === id)
-      if (index !== -1) habits.value[index] = updated
-      return updated
+      // Its fields only: the entries here may go back further, or be newer
+      const { title, description, emoji, color, ...rest } = await habitsApi.update(id, input)
+      const fields = { title, description, emoji, color }
+      const habit = byId(id)
+      return habit ? Object.assign(habit, fields) : { ...rest, ...fields }
     })
 
   const remove = (id: number) =>
@@ -95,6 +137,8 @@ export const useHabitsStore = defineStore('habits', () => {
   let temporaryId = -1
   const track = (habitId: number, date?: Date) =>
     write(async () => {
+      // An entry older than those listed belongs among the ones that aren't here yet
+      if (date && date < listedSince(new Date())) await loadHistory(habitId)
       const habit = byId(habitId)
       if (!habit) throw new Error('Unknown habit')
       const pending: Track = { id: temporaryId--, date: (date ?? new Date()).toISOString() }
@@ -138,6 +182,7 @@ export const useHabitsStore = defineStore('habits', () => {
     status,
     byId,
     load,
+    loadHistory,
     refresh,
     ensureLoaded,
     create,

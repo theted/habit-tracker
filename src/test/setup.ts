@@ -1,5 +1,9 @@
 // Browser APIs jsdom doesn't have
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, vi } from 'vitest'
+
+// Components mounted by one test mustn't keep the shared clock running for the next
+enableAutoUnmount(afterEach)
 
 // <dialog>: open and close without the top layer
 HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
